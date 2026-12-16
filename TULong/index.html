@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>T.U.L.O.N.G. | EMS Malabon</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script defer src="modules.js"></script>
+  <script defer src="script.js"></script>
+</head>
+<body class="auth-pending">
+  <section id="auth-screen" aria-live="polite"></section>
+  <div id="shade"></div>
+  <aside id="sidebar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">T</div>
+      <div><b>T.U.L.O.N.G</b><small>EMS Malabon</small></div>
+      <button class="menu" id="close" aria-label="Close navigation">×</button>
+    </div>
+    <nav aria-label="Main navigation"></nav>
+  </aside>
+  <main>
+    <header>
+      <button id="toggle" class="menu" aria-label="Open navigation" aria-expanded="false" aria-controls="sidebar">☰</button>
+      <i class="sprite location" aria-hidden="true">⌖</i><b>Malabon, NCR</b><span class="wide">│　Emergency Operations</span>
+      <span class="push green">Local MySQL</span>
+      <button id="alerts" class="sprite" aria-label="3 sample alerts">!</button><a class="wide account" href="#users"><i class="sprite" aria-hidden="true">♙</i><span id="account-name">Account</span>　⌄</a>
+      <button id="logout" class="logout" type="button">Sign out</button>
+    </header>
+    <section id="page"></section>
+  </main>
+  <dialog><form id="editor"></form></dialog>
+</body>
+</html>
+
+
