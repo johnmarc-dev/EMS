@@ -177,11 +177,11 @@ function mapPanel() {
   const rows = centers.map((row,index)=>{
     const mapped = row[4]!=="" && row[5]!=="";
     const ratio = row[2] ? row[3]/row[2] : 0;
-    return `<button class="map-center" data-center-map="${index}" ${mapped?"":"disabled"}>
+    return `<button class="map-center" data-center-map="${index}">
       <span class="map-pin" aria-hidden="true">⌖</span>
       <span class="map-center-info"><b>${escapeText(row[0])}</b>
         <small>${escapeText(row[1])} · ${row[3]}/${row[2]} occupants</small>
-        <small>${mapped?"Mapped":"Add coordinates in Center Management"}</small></span>
+        <small>${mapped?"View on map":"Plot on map"}</small></span>
       <span class="map-status ${ratio>=1?"full":ratio>=.8?"near":""}">${ratio>=1?"Full":ratio>=.8?"Near full":"Available"}</span>
     </button>`;
   }).join("");
@@ -189,6 +189,16 @@ function mapPanel() {
     <div class="map-heading"><div><span class="tag">MALABON, NCR</span><h2>Evacuation centers</h2>
       <p>${centers.length} centers · ${mappedCount} mapped</p></div>
       <a href="https://www.openstreetmap.org/#map=14/14.6680/120.9565" target="_blank" rel="noopener">Open larger map ↗</a>
+    </div>
+    <div class="plot-tools" hidden>
+      <label>Plot location <select id="plot-center">
+        <option value="">Browse map</option>
+        <option value="new">+ New center</option>
+        ${centers.map(([name,area],i)=>`<option value="${i}">${escapeText(name)} · ${escapeText(area)}</option>`).join("")}
+      </select></label>
+      <span role="status"></span>
+      <button id="plot-cancel" hidden>Cancel</button>
+      <button id="map-reset">Show all</button>
     </div>
     <div class="map-layout"><div id="city-map" class="city-map" role="application" aria-label="Interactive evacuation center map"></div>
       <div class="map-sidebar"><h3>Center locations</h3>
@@ -206,7 +216,7 @@ function initializeCityMap() {
     container.innerHTML = '<p class="map-error">The interactive map is unavailable. Check your internet connection and reload.</p>';
     return;
   }
-  activeMap = L.map(container,{scrollWheelZoom:false}).setView([14.6680,120.9565],13);
+  activeMap = L.map(container,{scrollWheelZoom:current==="map"}).setView([14.6680,120.9565],13);
   L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
     maxZoom:19,
     attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
@@ -221,12 +231,40 @@ function initializeCityMap() {
     const color = ratio>=1?"#ba0009":ratio>=.8?"#ed9200":"#168142";
     const marker = L.circleMarker([latitude,longitude],{
       radius:9,color:"#fff",weight:2,fillColor:color,fillOpacity:.95
-    }).addTo(activeMap).bindPopup(`<b>${escapeText(row[0])}</b><br>${escapeText(row[1])}<br>${row[3]}/${row[2]} occupants`);
+    }).addTo(activeMap).bindPopup(`<b>${escapeText(row[0])}</b><br>${escapeText(row[1])}<br>${row[3]}/${row[2]} occupants<br>
+      <button class="move-center">Move pin</button>`);
+    marker.on("popupopen",({popup})=>{
+      popup.getElement().querySelector(".move-center").onclick = ()=>selectPlot(String(index));
+    });
     cityMarkers[index] = marker;
     located.push(marker.getLatLng());
   });
-  if(located.length===1) activeMap.setView(located[0],15);
-  else if(located.length>1) activeMap.fitBounds(L.latLngBounds(located),{padding:[30,30],maxZoom:15});
+  const picker = $("#plot-center");
+  $(".plot-tools").hidden = false;
+  function selectPlot(value) {
+    picker.value = value;
+    activeMap.closePopup();
+    container.classList.toggle("plotting",value!=="");
+    $("#plot-cancel").hidden = value==="";
+    $(".plot-tools span").textContent = value===""
+      ? "Select a center to place a pin."
+      : "Click or tap the map, then review and save the location.";
+  }
+  picker.onchange = ()=>selectPlot(picker.value);
+  $("#plot-cancel").onclick = ()=>selectPlot("");
+  $("#map-reset").onclick = ()=>{
+    selectPlot("");
+    if(located.length===1) activeMap.setView(located[0],15);
+    else if(located.length>1) activeMap.fitBounds(L.latLngBounds(located),{padding:[30,30],maxZoom:15});
+    else activeMap.setView([14.6680,120.9565],13);
+  };
+  $("#map-reset").onclick();
+  activeMap.on("click",({latlng})=>{
+    if(picker.value==="") return;
+    const index = picker.value==="new"?undefined:Number(picker.value);
+    const point = latlng.wrap();
+    edit("centers",index,[point.lat.toFixed(6),point.lng.toFixed(6)]);
+  });
   requestAnimationFrame(()=>activeMap && activeMap.invalidateSize());
 }
 function feed(title,items,style,compact=false) {
@@ -256,8 +294,14 @@ page.addEventListener("click",event=>{
   const button = event.target.closest("[data-feed]");
   if(button) showFeed(button.dataset.feed==="alerts");
   const centerButton = event.target.closest("[data-center-map]");
-  const marker = centerButton && cityMarkers[Number(centerButton.dataset.centerMap)];
-  if(marker && activeMap) {
+  if(!centerButton || !activeMap) return;
+  const index = centerButton.dataset.centerMap;
+  const marker = cityMarkers[index];
+  const picker = $("#plot-center");
+  picker.value = marker ? "" : index;
+  picker.onchange();
+  $(".plot-tools").scrollIntoView({block:"nearest"});
+  if(marker && picker.value==="") {
     activeMap.setView(marker.getLatLng(),16,{animate:true});
     marker.openPopup();
   }
@@ -286,9 +330,10 @@ function records(key) {
   body.onclick = e=>{ if(e.target.matches("button")) edit(key,Number(e.target.dataset.index)); };
   refresh();
 }
-function edit(key,index) {
+function edit(key,index,coordinates) {
   const [name,,fields,data] = modules[key];
-  const values = data[index] || [];
+  const values = [...(data[index] || [])];
+  if(coordinates) [values[4],values[5]] = coordinates;
   form.innerHTML = `<h2>${name}</h2><p>Local MySQL · Use fictional information only.</p><p role="alert"></p>`+
     fields.map((f,i)=>{
       const centerReference = key!=="centers" && ["Center","From","To"].includes(f);

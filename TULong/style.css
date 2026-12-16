@@ -475,7 +475,16 @@ button:disabled {opacity:.6;cursor:wait}
   grid-template-columns:minmax(0,1.7fr) minmax(220px,.8fr);
   min-height:400px;
 }
-.city-map {min-width:0;min-height:400px;background:#e8edf0}
+.city-map {min-width:0;min-height:400px;background:#e8edf0;isolation:isolate}
+.city-map.plotting {cursor:crosshair}
+.plot-tools:not([hidden]) {
+  display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px;
+  padding:12px 18px;background:#fafafb;font-size:13px;border-bottom:1px solid #dedee4
+}
+.plot-tools label {max-width:100%;font-weight:600}
+.plot-tools select {max-width:100%;width:220px;padding:8px;border:1px solid #cccdd3;border-radius:6px;background:white}
+.plot-tools span {flex:1 1 180px;color:#51515d}
+.plot-tools button,.move-center {font-weight:600;color:#a60008;padding:6px}
 .map-sidebar {min-width:0;max-height:560px;overflow:auto;padding:8px 14px}
 .map-sidebar h3 {padding:10px 4px;font-size:15px}
 .map-center {

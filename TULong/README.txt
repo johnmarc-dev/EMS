@@ -31,7 +31,10 @@ Activity shows the last 100 saves. Refresh to see changes from another tab.
 
 The evacuation map uses Leaflet and OpenStreetMap tiles, so it needs an
 internet connection.
-Enter both latitude and longitude in Center Management to show a center marker.
+In Evacuation Map, select a saved center or + New center under Plot location.
+Click or tap the map, review the coordinates and center details, then Save.
+Select a pin to see occupancy or move it. Show all resets the view.
+You can also enter latitude and longitude in Center Management.
 Map coordinates are optional; the map defaults to Malabon City.
 
 Local development only. Use fictional information. Authentication is enabled,
