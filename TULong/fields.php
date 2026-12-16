@@ -14,5 +14,5 @@ return [
     'supplies' => ['item', 'quantity', 'center'],
     'medical' => ['case_id', 'center', 'priority', 'status'],
     'transfers' => ['name', 'from', 'to', 'status'],
-    'users' => ['name', 'role', 'status'],
+    'users' => ['name', 'username', 'role', 'status'],
 ];

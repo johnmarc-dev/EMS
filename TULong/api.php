@@ -77,6 +77,12 @@ function validateRow(string $key, mixed $row, array $tables): array {
         if (($row[4] === null) !== ($row[5] === null)) {
             throw new InvalidRecord('Enter both map coordinates, or leave both blank.');
         }
+    } elseif ($key === 'users') {
+        if (!preg_match('/^[A-Za-z0-9._-]{3,32}$/D', $row[1]) ||
+            !in_array($row[2], ['Super Admin','Admin','User'], true) ||
+            !in_array($row[3], ['Active','Inactive'], true)) {
+            throw new InvalidRecord('Choose a valid account username, role and status.');
+        }
     }
     return $row;
 }
@@ -196,30 +202,68 @@ function storageValues(PDO $db, string $key, array $row, ?int $personId): array 
                 'status'=>$row[3]
             ];
         case 'users':
-            return ['name'=>$row[0],'role'=>$row[1],'status'=>$row[2]];
+            return ['name'=>$row[0],'role'=>$row[2],'status'=>$row[3]];
     }
     throw new InvalidRecord('Unsupported module.');
 }
 
-function saveRecord(PDO $db, array $tables, array $request): void {
+function saveRecord(PDO $db, array $tables, array $request, array $actor): void {
     $key = $request['key'] ?? null;
     if (!is_string($key) || !isset($tables[$key])) {
         throw new InvalidRecord('Invalid module.');
+    }
+    if ($key === 'users' && $actor['role'] !== 'Super Admin') {
+        respond(403, ['error'=>'Only a Super Admin can manage accounts.']);
+    }
+    if (!in_array($actor['role'], ['Super Admin','Admin'], true)) {
+        respond(403, ['error'=>'Your User role has read-only access.']);
     }
     $row = validateRow($key, $request['row'] ?? null, $tables);
     $editing = array_key_exists('id', $request);
     if ($editing && (!is_int($request['id']) || !is_int($request['revision'] ?? null))) {
         throw new InvalidRecord('Invalid record ID or revision.');
     }
+    if ($key === 'users' && !$editing) {
+        throw new InvalidRecord('Register a login account before assigning its role.');
+    }
 
     $db->beginTransaction();
+    $record = null;
     if ($editing) {
-        $lock = $db->prepare("SELECT revision FROM `$key` WHERE id=? FOR UPDATE");
+        $query = $key === 'users'
+            ? 'SELECT revision,role,status FROM users WHERE id=? FOR UPDATE'
+            : "SELECT revision FROM `$key` WHERE id=? FOR UPDATE";
+        $lock = $db->prepare($query);
         $lock->execute([$request['id']]);
-        $revision = $lock->fetchColumn();
-        if ($revision === false || (int)$revision !== $request['revision']) {
+        $record = $lock->fetch(PDO::FETCH_ASSOC);
+        if (!$record || (int)$record['revision'] !== $request['revision']) {
             $db->rollBack();
             respond(409, ['error'=>'Record changed. Refresh before editing again.']);
+        }
+    }
+
+    if ($key === 'users') {
+        $account = $db->prepare('SELECT username FROM accounts WHERE user_id=? FOR UPDATE');
+        $account->execute([$request['id']]);
+        $accountUsername = $account->fetchColumn();
+        if (!is_string($accountUsername)) {
+            throw new InvalidRecord('Only registered login accounts can be managed here.');
+        }
+        if (!hash_equals($accountUsername, $row[1])) {
+            throw new InvalidRecord('The account username cannot be changed here.');
+        }
+        if (hash_equals($accountUsername, $actor['username']) && $row[3] !== 'Active') {
+            throw new InvalidRecord('You cannot deactivate your own account while signed in.');
+        }
+        if ($record['role'] === 'Super Admin' && $record['status'] === 'Active' &&
+            ($row[2] !== 'Super Admin' || $row[3] !== 'Active')) {
+            $activeSuperAdmins = (int)$db->query(
+                "SELECT COUNT(*) FROM users u JOIN accounts a ON a.user_id=u.id
+                 WHERE u.role='Super Admin' AND u.status='Active'"
+            )->fetchColumn();
+            if ($activeSuperAdmins <= 1) {
+                throw new InvalidRecord('Keep at least one active Super Admin.');
+            }
         }
     }
 
@@ -252,7 +296,7 @@ function saveRecord(PDO $db, array $tables, array $request): void {
     $db->commit();
 }
 
-function fetchRecords(PDO $db): array {
+function fetchRecords(PDO $db, bool $includeUserAccounts): array {
     $queries = [
         'centers'=>'SELECT c.id,c.revision,c.center,b.name,c.capacity,c.occupants,c.latitude,c.longitude FROM centers c JOIN barangays b ON b.id=c.barangay_id ORDER BY c.id',
         'evacuees'=>'SELECT e.id,e.revision,p.full_name,p.age,COALESCE(b.name,\'\'),c.center FROM evacuees e JOIN people p ON p.id=e.person_id LEFT JOIN barangays b ON b.id=p.barangay_id JOIN centers c ON c.id=e.center_id ORDER BY e.id',
@@ -266,13 +310,18 @@ function fetchRecords(PDO $db): array {
         'incidents'=>'SELECT i.id,i.revision,i.incident,l.name,i.status FROM incidents i JOIN locations l ON l.id=i.location_id ORDER BY i.id',
         'supplies'=>'SELECT s.id,s.revision,i.name,s.quantity,c.center FROM supplies s JOIN supply_items i ON i.id=s.supply_item_id JOIN centers c ON c.id=s.center_id ORDER BY s.id',
         'medical'=>'SELECT m.id,m.revision,m.case_id,c.center,m.priority,m.status FROM medical m JOIN centers c ON c.id=m.center_id ORDER BY m.id',
-        'transfers'=>'SELECT t.id,t.revision,p.full_name,f.center,d.center,t.status FROM transfers t JOIN people p ON p.id=t.person_id JOIN centers f ON f.id=t.from_center_id JOIN centers d ON d.id=t.to_center_id ORDER BY t.id',
-        'users'=>'SELECT id,revision,name,role,status FROM users ORDER BY id'
+        'transfers'=>'SELECT t.id,t.revision,p.full_name,f.center,d.center,t.status FROM transfers t JOIN people p ON p.id=t.person_id JOIN centers f ON f.id=t.from_center_id JOIN centers d ON d.id=t.to_center_id ORDER BY t.id'
     ];
     $records = [];
     foreach ($queries as $key=>$sql) {
         $records[$key] = $db->query($sql)->fetchAll(PDO::FETCH_NUM);
     }
+    $records['users'] = $includeUserAccounts
+        ? $db->query(
+            'SELECT u.id,u.revision,u.name,a.username,u.role,u.status
+             FROM users u JOIN accounts a ON a.user_id=u.id ORDER BY u.id'
+        )->fetchAll(PDO::FETCH_NUM)
+        : [];
     return $records;
 }
 
@@ -285,7 +334,8 @@ try {
         PDO::ATTR_STRINGIFY_FETCHES => false
     ]);
     $db->exec("SET time_zone = '+00:00'");
-    if (currentSessionUser($db) === null) {
+    $sessionUser = currentSessionUser($db);
+    if ($sessionUser === null) {
         respond(401, ['error'=>'Sign in to continue.']);
     }
     if ($method === 'POST') {
@@ -299,11 +349,14 @@ try {
         if (!is_array($request)) {
             throw new InvalidRecord('Invalid JSON request.');
         }
-        saveRecord($db,$tables,$request);
+        saveRecord($db,$tables,$request,$sessionUser);
     }
     $activity = $db->query('SELECT module_key AS section, `action`, saved_at FROM activity ORDER BY id DESC LIMIT 100')
                    ->fetchAll(PDO::FETCH_ASSOC);
-    respond(200, ['records'=>fetchRecords($db),'activity'=>$activity]);
+    respond(200, [
+        'records'=>fetchRecords($db,$sessionUser['role']==='Super Admin'),
+        'activity'=>$activity
+    ]);
 } catch (InvalidRecord $error) {
     if (isset($db) && $db->inTransaction()) $db->rollBack();
     respond(400, ['error'=>$error->getMessage()]);

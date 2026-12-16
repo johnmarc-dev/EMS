@@ -22,6 +22,9 @@ const alerts = [
 ];
 let activity = [];
 const identities = {};
+const canManageUsers = () => authState.user?.role === "Super Admin";
+const canWriteModule = key => canManageUsers() ||
+  (authState.user?.role === "Admin" && key !== "users");
 async function synchronize(change) {
   const response = await fetch("api.php", change ? {
     method:"POST",
@@ -166,31 +169,35 @@ function capacity(limit) {
       <div class="bar"><div style="width:${percent}%;background:${ratio>=.8?"#ba0009":"#878793"}"></div></div>
       <span>${percent}%</span><span class="badge" style="background:${ratio>=1?"#ffd6da":ratio>=.8?"#ffe7bf":"#dff0e5"}">${status}</span></div>`;
   });
+  const centerAction = canWriteModule("centers") ? "Edit centers" : "View centers";
   return `<div class="panel capacity"><h3><i class="sprite chart"></i>Evacuation Center Capacity
-    <a href="${limit?"#capacity":"#centers"}">${limit?"View all centers":"Edit centers"} →</a></h3>${rows.join("") || '<p class="empty">No centers registered.</p>'}</div>`;
+    <a href="${limit?"#capacity":"#centers"}">${limit?"View all centers":centerAction} →</a></h3>${rows.join("") || '<p class="empty">No centers registered.</p>'}</div>`;
 }
 let activeMap = null;
 let cityMarkers = {};
 function mapPanel() {
   const centers = modules.centers[3];
+  const canEditCenters = canWriteModule("centers");
   const mappedCount = centers.filter(row=>row[4]!=="" && row[5]!=="").length;
   const rows = centers.map((row,index)=>{
     const mapped = row[4]!=="" && row[5]!=="";
     const ratio = row[2] ? row[3]/row[2] : 0;
-    return `<button class="map-center" data-center-map="${index}">
+    const contents = `
       <span class="map-pin" aria-hidden="true">⌖</span>
       <span class="map-center-info"><b>${escapeText(row[0])}</b>
         <small>${escapeText(row[1])} · ${row[3]}/${row[2]} occupants</small>
-        <small>${mapped?"View on map":"Plot on map"}</small></span>
-      <span class="map-status ${ratio>=1?"full":ratio>=.8?"near":""}">${ratio>=1?"Full":ratio>=.8?"Near full":"Available"}</span>
-    </button>`;
+        ${canEditCenters?`<small>${mapped?"View on map":"Plot on map"}</small>`:""}</span>
+      <span class="map-status ${ratio>=1?"full":ratio>=.8?"near":""}">${ratio>=1?"Full":ratio>=.8?"Near full":"Available"}</span>`;
+    return canEditCenters
+      ? `<button class="map-center" data-center-map="${index}">${contents}</button>`
+      : `<div class="map-center">${contents}</div>`;
   }).join("");
   return `<div class="panel map-panel">
     <div class="map-heading"><div><span class="tag">MALABON, NCR</span><h2>Evacuation centers</h2>
       <p>${centers.length} centers · ${mappedCount} mapped</p></div>
       <a href="https://www.openstreetmap.org/#map=14/14.6680/120.9565" target="_blank" rel="noopener">Open larger map ↗</a>
     </div>
-    <div class="plot-tools" hidden>
+    ${canEditCenters?`<div class="plot-tools" hidden>
       <label>Plot location <select id="plot-center">
         <option value="">Browse map</option>
         <option value="new">+ New center</option>
@@ -199,11 +206,11 @@ function mapPanel() {
       <span role="status"></span>
       <button id="plot-cancel" hidden>Cancel</button>
       <button id="map-reset">Show all</button>
-    </div>
+    </div>`:""}
     <div class="map-layout"><div id="city-map" class="city-map" role="application" aria-label="Interactive evacuation center map"></div>
       <div class="map-sidebar"><h3>Center locations</h3>
         ${rows||'<p class="empty">No evacuation centers registered yet.</p>'}
-        <a class="map-edit" href="#centers">Manage centers and coordinates →</a>
+        <a class="map-edit" href="#centers">${canEditCenters?"Manage centers and coordinates":"View center records"} →</a>
       </div>
     </div>
     <p class="map-attribution">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></p>
@@ -229,42 +236,48 @@ function initializeCityMap() {
     if(!Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
     const ratio = row[2] ? row[3]/row[2] : 0;
     const color = ratio>=1?"#ba0009":ratio>=.8?"#ed9200":"#168142";
+    const moveAction = canWriteModule("centers") ? '<br><button class="move-center">Move pin</button>' : "";
     const marker = L.circleMarker([latitude,longitude],{
       radius:9,color:"#fff",weight:2,fillColor:color,fillOpacity:.95
-    }).addTo(activeMap).bindPopup(`<b>${escapeText(row[0])}</b><br>${escapeText(row[1])}<br>${row[3]}/${row[2]} occupants<br>
-      <button class="move-center">Move pin</button>`);
-    marker.on("popupopen",({popup})=>{
-      popup.getElement().querySelector(".move-center").onclick = ()=>selectPlot(String(index));
-    });
+    }).addTo(activeMap).bindPopup(
+      `<b>${escapeText(row[0])}</b><br>${escapeText(row[1])}<br>${row[3]}/${row[2]} occupants${moveAction}`
+    );
     cityMarkers[index] = marker;
     located.push(marker.getLatLng());
   });
   const picker = $("#plot-center");
-  $(".plot-tools").hidden = false;
-  function selectPlot(value) {
-    picker.value = value;
-    activeMap.closePopup();
-    container.classList.toggle("plotting",value!=="");
-    $("#plot-cancel").hidden = value==="";
-    $(".plot-tools span").textContent = value===""
-      ? "Select a center to place a pin."
-      : "Click or tap the map, then review and save the location.";
+  if(picker) {
+    $(".plot-tools").hidden = false;
+    function selectPlot(value) {
+      picker.value = value;
+      activeMap.closePopup();
+      container.classList.toggle("plotting",value!=="");
+      $("#plot-cancel").hidden = value==="";
+      $(".plot-tools span").textContent = value===""
+        ? "Select a center to place a pin."
+        : "Click or tap the map, then review and save the location.";
+    }
+    Object.entries(cityMarkers).forEach(([index,marker])=>{
+      marker.on("popupopen",({popup})=>{
+        popup.getElement().querySelector(".move-center").onclick = ()=>selectPlot(index);
+      });
+    });
+    picker.onchange = ()=>selectPlot(picker.value);
+    $("#plot-cancel").onclick = ()=>selectPlot("");
+    $("#map-reset").onclick = ()=>{
+      selectPlot("");
+      if(located.length===1) activeMap.setView(located[0],15);
+      else if(located.length>1) activeMap.fitBounds(L.latLngBounds(located),{padding:[30,30],maxZoom:15});
+      else activeMap.setView([14.6680,120.9565],13);
+    };
+    $("#map-reset").onclick();
+    activeMap.on("click",({latlng})=>{
+      if(picker.value==="") return;
+      const index = picker.value==="new"?undefined:Number(picker.value);
+      const point = latlng.wrap();
+      edit("centers",index,[point.lat.toFixed(6),point.lng.toFixed(6)]);
+    });
   }
-  picker.onchange = ()=>selectPlot(picker.value);
-  $("#plot-cancel").onclick = ()=>selectPlot("");
-  $("#map-reset").onclick = ()=>{
-    selectPlot("");
-    if(located.length===1) activeMap.setView(located[0],15);
-    else if(located.length>1) activeMap.fitBounds(L.latLngBounds(located),{padding:[30,30],maxZoom:15});
-    else activeMap.setView([14.6680,120.9565],13);
-  };
-  $("#map-reset").onclick();
-  activeMap.on("click",({latlng})=>{
-    if(picker.value==="") return;
-    const index = picker.value==="new"?undefined:Number(picker.value);
-    const point = latlng.wrap();
-    edit("centers",index,[point.lat.toFixed(6),point.lng.toFixed(6)]);
-  });
   requestAnimationFrame(()=>activeMap && activeMap.invalidateSize());
 }
 function feed(title,items,style,compact=false) {
@@ -309,11 +322,13 @@ page.addEventListener("click",event=>{
 // Shared table and form logic. Changes are committed to MySQL before closing the form.
 function records(key) {
   const [, ,fields,data] = modules[key];
+  const canWrite = canWriteModule(key);
+  const canAdd = canWrite && key !== "users";
   const section = document.createElement("div");
   section.className = "panel";
   section.innerHTML = `<div class="toolbar"><input type="search" placeholder="Search records" aria-label="Search records">
-    <button class="red">+ Add record</button></div>
-    <div class="scroll"><table><thead><tr>${fields.map(f=>"<th>"+f+"</th>").join("")}<th>Actions</th></tr></thead>
+    ${canAdd?'<button class="red" data-add>+ Add record</button>':""}</div>
+    <div class="scroll"><table><thead><tr>${fields.map(f=>"<th>"+f+"</th>").join("")}${canWrite?"<th>Actions</th>":""}</tr></thead>
     <tbody></tbody></table></div>`;
   page.append(section);
   const search = section.querySelector("input");
@@ -322,15 +337,19 @@ function records(key) {
     const term = search.value.trim().toLowerCase();
     body.innerHTML = data.map((row,i)=>row.join(" ").toLowerCase().includes(term)
       ? `<tr>${row.map((v,i)=>`<td data-field="${escapeText(fields[i])}">${escapeText(v)}</td>`).join("")}
-        <td><button data-index="${i}">Edit</button></td></tr>`:"").join("") ||
-      `<tr><td colspan="${fields.length+1}">No matching records.</td></tr>`;
+        ${canWrite?`<td><button data-index="${i}">Edit</button></td>`:""}</tr>`:"").join("") ||
+      `<tr><td colspan="${fields.length+(canWrite?1:0)}">No matching records.</td></tr>`;
   }
   search.oninput = refresh;
-  section.querySelector("button").onclick = ()=>edit(key);
-  body.onclick = e=>{ if(e.target.matches("button")) edit(key,Number(e.target.dataset.index)); };
+  const addButton = section.querySelector("[data-add]");
+  if(addButton) addButton.onclick = ()=>edit(key);
+  if(canWrite) {
+    body.onclick = e=>{ if(e.target.matches("button")) edit(key,Number(e.target.dataset.index)); };
+  }
   refresh();
 }
 function edit(key,index,coordinates) {
+  if(!canWriteModule(key) || (key==="users" && index===undefined)) return;
   const [name,,fields,data] = modules[key];
   const values = [...(data[index] || [])];
   if(coordinates) [values[4],values[5]] = coordinates;
@@ -343,13 +362,19 @@ function edit(key,index,coordinates) {
           `<option value="${escapeText(center)}" ${center===selected?"selected":""}>${escapeText(center)}</option>`).join("");
         return `<label>${f}<select required><option value="">Select a center</option>${options}</select></label>`;
       }
+      if(key==="users" && ["Role","Status"].includes(f)) {
+        const options = f==="Role" ? ["Super Admin","Admin","User"] : ["Active","Inactive"];
+        return `<label>${f}<select required>${options.map(option=>
+          `<option value="${option}" ${option===values[i]?"selected":""}>${option}</option>`).join("")}</select></label>`;
+      }
       const coordinate = ["Latitude","Longitude"].includes(f);
       const numeric = ["Age","Capacity","Occupants","Quantity","Members"].includes(f);
       const input = coordinate
         ? `type="number" min="${f==="Latitude"?-90:-180}" max="${f==="Latitude"?90:180}" step="any"`
         : numeric ? 'type="number" min="'+(["Capacity","Members"].includes(f)?1:0)+'" step="1" max="1000000"'
         : 'type="text" maxlength="70" pattern=".*\\S.*"';
-      return `<label>${f}<input ${coordinate?"":"required"} ${input} value="${escapeText(values[i]??"")}"></label>`;
+      const readonly = key==="users" && f==="Username";
+      return `<label>${f}<input ${readonly?"readonly":""} ${coordinate?"":"required"} ${input} value="${escapeText(values[i]??"")}"></label>`;
     }).join("")+`<div class="flex"><button type="button">Cancel</button><button class="red push">Save</button></div>`;
   form.querySelector("button").onclick = ()=>dialog.close();
   const identity = identities[key][index];
@@ -369,6 +394,14 @@ function edit(key,index,coordinates) {
     submit.disabled = true;
     try {
       await synchronize({key,row,...identity});
+      if(key==="users") {
+        await refreshAuthState();
+        if(!authState.user) {
+          dialog.close();
+          renderAuth("login","Your account is no longer active. Sign in with an active account.");
+          return;
+        }
+      }
     } catch (error) {
       if (submit.isConnected) {
         form.querySelector("[role=alert]").textContent = error instanceof TypeError
@@ -387,12 +420,19 @@ function edit(key,index,coordinates) {
 function render() {
   const id = location.hash.slice(1);
   current = Object.hasOwn(modules,id)?id:"dashboard";
+  if(current==="users" && !canManageUsers()) {
+    current = "dashboard";
+    location.hash = "dashboard";
+  }
   if(activeMap) activeMap.remove();
   activeMap = null;
   cityMarkers = {};
   const title = modules[current][0];
   let category;
-  $("nav").innerHTML = Object.entries(groups).map(([group,ids])=>{
+  const visibleGroups = Object.entries(groups)
+    .map(([group,ids])=>[group,ids.filter(key=>key!=="users"||canManageUsers())])
+    .filter(([,ids])=>ids.length>0);
+  $("nav").innerHTML = visibleGroups.map(([group,ids])=>{
     if(ids.includes(current)) category=group;
     return "<label>"+group+"</label>"+ids.map(key=>{
       const [name,icon] = modules[key];
@@ -425,6 +465,8 @@ async function startApplication() {
   document.body.classList.remove("auth-pending");
   document.body.classList.add("authenticated");
   $("#account-name").textContent = authState.user.name;
+  $("#account-role").textContent = authState.user.role;
+  $("#account-link").href = canManageUsers() ? "#users" : "#dashboard";
   $("#logout").disabled = false;
   $("#logout").onclick = signOut;
   try {

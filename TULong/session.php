@@ -30,7 +30,7 @@ function currentSessionUser(PDO $db): ?array {
         return null;
     }
     $stmt = $db->prepare(
-        "SELECT a.user_id,a.username,u.name,u.status
+        "SELECT a.user_id,a.username,u.name,u.status,u.role
          FROM accounts a JOIN users u ON u.id=a.user_id
          WHERE a.user_id=?"
     );
@@ -56,6 +56,7 @@ function establishSession(array $user): array {
     return [
         'name'=>$user['name'],
         'username'=>$user['username'],
+        'role'=>$user['role'],
         'csrfToken'=>$_SESSION['csrf_token']
     ];
 }

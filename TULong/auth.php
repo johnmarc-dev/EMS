@@ -47,7 +47,11 @@ try {
         $user = currentSessionUser($db);
         authRespond(200, [
             'authenticated'=>$user !== null,
-            'user'=>$user ? ['name'=>$user['name'],'username'=>$user['username']] : null,
+            'user'=>$user ? [
+                'name'=>$user['name'],
+                'username'=>$user['username'],
+                'role'=>$user['role']
+            ] : null,
             'csrfToken'=>$_SESSION['csrf_token']
         ]);
     }
@@ -102,15 +106,24 @@ try {
         $db->prepare('INSERT INTO accounts (user_id,username,password_hash) VALUES (?,?,?)')
            ->execute([$userId,$username,$hash]);
         $db->commit();
-        $user = establishSession(['user_id'=>$userId,'name'=>$name,'username'=>$username]);
-        authRespond(201, ['authenticated'=>true,'user'=>['name'=>$name,'username'=>$username],'csrfToken'=>$user['csrfToken']]);
+        $user = establishSession([
+            'user_id'=>$userId,
+            'name'=>$name,
+            'username'=>$username,
+            'role'=>'User'
+        ]);
+        authRespond(201, [
+            'authenticated'=>true,
+            'user'=>['name'=>$name,'username'=>$username,'role'=>'User'],
+            'csrfToken'=>$user['csrfToken']
+        ]);
     }
 
     if ($request['action'] === 'login') {
         $username = trim(is_string($request['username'] ?? null) ? $request['username'] : '');
         $password = is_string($request['password'] ?? null) ? $request['password'] : '';
         $stmt = $db->prepare(
-            'SELECT a.id,a.user_id,a.password_hash,u.name,u.status
+            'SELECT a.id,a.user_id,a.password_hash,u.name,u.status,u.role
              FROM accounts a JOIN users u ON u.id=a.user_id WHERE a.username=?'
         );
         $stmt->execute([$username]);
@@ -126,9 +139,18 @@ try {
         $user = establishSession([
             'user_id'=>(int)$account['user_id'],
             'name'=>$account['name'],
-            'username'=>$username
+            'username'=>$username,
+            'role'=>$account['role']
         ]);
-        authRespond(200, ['authenticated'=>true,'user'=>['name'=>$user['name'],'username'=>$username],'csrfToken'=>$user['csrfToken']]);
+        authRespond(200, [
+            'authenticated'=>true,
+            'user'=>[
+                'name'=>$user['name'],
+                'username'=>$username,
+                'role'=>$user['role']
+            ],
+            'csrfToken'=>$user['csrfToken']
+        ]);
     }
 
     throw new AuthInputError('Unsupported action.');

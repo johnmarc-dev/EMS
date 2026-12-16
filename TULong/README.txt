@@ -23,8 +23,20 @@ Export tulong in phpMyAdmin to back up data. A fresh install starts empty.
 Login and open self-registration are enabled for localhost. New accounts use
 a 12-character-minimum password and are stored in the separate accounts table
 with a password hash; the users table remains the directory. All signed-in
-accounts can access modules; roles are not enforced. Keep Apache off public
-networks and only register accounts you trust.
+accounts receive one of three enforced roles:
+Super Admin can manage all modules and login-account roles/status.
+Admin can create and edit operational records, but cannot manage accounts.
+User can view records but cannot save changes.
+Open registration remains enabled; new accounts start as User. Register the
+intended Super Admin account, then promote it once in phpMyAdmin:
+
+UPDATE users u JOIN accounts a ON a.user_id=u.id
+SET u.role='Super Admin'
+WHERE a.username='YOUR_USERNAME' AND u.status='Active';
+
+Super Admins can promote other registered accounts to Admin or User. Keep at
+least one active Super Admin. Keep Apache off public networks and only register
+accounts you trust.
 Evacuee registrations count toward Total Evacuees. Center
 occupancy is entered separately. Attendance and transfers do not change it.
 Activity shows the last 100 saves. Refresh to see changes from another tab.
@@ -37,8 +49,6 @@ Select a pin to see occupancy or move it. Show all resets the view.
 You can also enter latitude and longitude in Center Management.
 Map coordinates are optional; the map defaults to Malabon City.
 
-Local development only. Use fictional information. Authentication is enabled,
-but there is no role-based permission enforcement. User Management stores
-directory records. Alerts are illustrations. Keep this installation off
-public networks.
+Local development only. Use fictional information. Alerts are illustrations.
+Keep this installation off public networks.
 

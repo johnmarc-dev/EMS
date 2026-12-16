@@ -216,6 +216,8 @@ main {background:linear-gradient(150deg,#fff4,transparent 42%),#ededf2;min-heigh
 #alerts {background:#fde2e6;color:#a20008;width:43px;height:37px;border-radius:50%;font-weight:bold}
 .account {display:flex;align-items:center;gap:11px;color:inherit;text-decoration:none;font-weight:bold}
 .account i {background:#f3d9dc;color:#950006;width:37px;height:37px;border-radius:50%;font-style:normal}
+.account-identity {display:grid;line-height:1.2}
+.account-role {font-size:10px;font-weight:400}
 .chart:before {content:"▥"}
 .pin:before {content:"⌖"}
 header {border-bottom:1px solid #d5d6dc;background:linear-gradient(145deg,#eeeef2 52%,#e7e8ec 52%,#f9f9fa 76%,#dadbe0)}
