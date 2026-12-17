@@ -604,3 +604,9 @@ body.auth-pending #sidebar,body.auth-pending main,body.auth-pending #shade {disp
 .role-cards button[data-medical-summary] {text-align:left;align-items:stretch}
 .role-cards button[data-medical-summary]:is(:hover,:focus-visible) {box-shadow:0 0 0 2px #b50519}
 .medical-total {font-size:20px;font-weight:bold;color:#930412}
+
+.map-pin {display:grid;place-items:center;flex:none;width:28px;height:28px;border-radius:50%;background:#f7e5e8;font-size:14px;font-weight:bold}
+.center-marker span {display:grid;place-items:center;width:32px;height:32px;background:white;border:4px solid var(--pin-color);
+  border-radius:50%;color:#202232;font:bold 14px Arial;box-shadow:0 1px 5px #0005}
+.center-marker span::after {content:"";position:absolute;bottom:0;border:8px solid transparent;border-top:12px solid var(--pin-color);border-bottom:0;z-index:-1}
+.map-panel > #map-reset {color:#930412;margin:0 12px 8px}
