@@ -524,40 +524,27 @@ button:disabled {opacity:.6;cursor:wait}
   .map-layout {min-height:0}
 }
 
-#auth-screen {display:none}
-body.auth-pending {background:linear-gradient(140deg,#f7f7fa,#e7e8ee)}
 body.auth-pending #sidebar,body.auth-pending main,body.auth-pending #shade {display:none}
-body.auth-pending #auth-screen {
-  display:grid;
-  min-height:100vh;
-  place-items:center;
-  padding:24px;
-}
-.auth-card {
-  width:min(440px,100%);
-  padding:clamp(24px,5vw,42px);
-  border:1px solid #d6d6de;
-  border-radius:20px;
-  background:#fff;
-  box-shadow:0 16px 48px #18182418;
-}
 .auth-brand {display:flex;align-items:center;gap:12px;font-size:20px;letter-spacing:1px}
 .auth-brand small {display:block;margin-top:3px;letter-spacing:0}
-.auth-kicker {margin:30px 0 7px;color:#b00008;font-size:11px;font-weight:bold;letter-spacing:1px}
 .auth-card h1 {font-size:32px;letter-spacing:-.7px}
 .auth-description {color:#61616d;line-height:1.5}
 .auth-error {min-height:0;margin:12px 0;color:#a00008;font-size:13px}
 .auth-error:empty {display:none}
-.auth-card label {display:block;margin:14px 0;font-weight:600}
+.auth-card label {display:block;margin:0;font-weight:600}
 .auth-card input {display:block;margin-top:6px}
+.auth-password {display:flex;align-items:center;position:relative}
+.auth-password input {padding-right:68px}
+.auth-password-toggle {position:absolute;right:5px;padding:6px 8px;color:#a00008;font-size:12px}
+.auth-card .auth-remember {display:flex;align-items:center;gap:8px;font-weight:400}
+.auth-card .auth-remember input {width:16px;height:16px;margin:0}
 .auth-hint {margin-top:-5px;color:#62626e;line-height:1.45}
-.auth-submit {width:100%;margin-top:12px;padding:12px}
-.auth-switch {margin:20px 0 0;text-align:center;color:#61616d}
+.auth-submit {width:100%;margin:0;padding:12px}
+.auth-switch {margin:10px 0 0;text-align:center;color:#61616d}
 .auth-switch button {padding:4px;color:#a00008;text-decoration:underline;font-weight:bold}
 .logout {padding:8px 10px;color:#920006;font-weight:600}
 @media(max-width:700px) {
-  body.auth-pending #auth-screen {padding:14px}
-  .auth-card {padding:25px}
   .auth-card h1 {font-size:28px}
   .logout {font-size:12px;padding:7px 5px}
 }
+.auth-switch summary {cursor:pointer;color:#a00008;font-weight:bold;text-decoration:underline}

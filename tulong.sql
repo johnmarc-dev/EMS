@@ -1,4 +1,4 @@
--- Fresh install: normalized T.U.L.O.N.G. schema.
+-- Fresh install or upgrade of an existing normalized T.U.L.O.N.G. database.
 CREATE DATABASE IF NOT EXISTS tulong CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE tulong;
 SET NAMES utf8mb4;
@@ -99,10 +99,13 @@ CREATE TABLE IF NOT EXISTS `missing` (
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   `revision` INT UNSIGNED NOT NULL DEFAULT 1,
   `person_id` INT UNSIGNED NOT NULL,
+  `barangay_id` INT UNSIGNED NULL,
   `last_seen_location_id` INT UNSIGNED NOT NULL,
   `status` VARCHAR(70) NOT NULL,
   CONSTRAINT `fk_missing_person` FOREIGN KEY (`person_id`) REFERENCES `people` (`id`)
     ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT `fk_missing_barangay` FOREIGN KEY (`barangay_id`) REFERENCES `barangays` (`id`)
+    ON UPDATE CASCADE ON DELETE SET NULL,
   CONSTRAINT `fk_missing_location` FOREIGN KEY (`last_seen_location_id`) REFERENCES `locations` (`id`)
     ON UPDATE CASCADE ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -122,7 +125,10 @@ CREATE TABLE IF NOT EXISTS `teams` (
   `revision` INT UNSIGNED NOT NULL DEFAULT 1,
   `team` VARCHAR(70) NOT NULL,
   `members` INT UNSIGNED NOT NULL CHECK (`members` BETWEEN 1 AND 1000000),
-  `assignment` VARCHAR(70) NOT NULL
+  `assignment` VARCHAR(70) NOT NULL,
+  `barangay_id` INT UNSIGNED NULL,
+  CONSTRAINT `fk_teams_barangay` FOREIGN KEY (`barangay_id`) REFERENCES `barangays` (`id`)
+    ON UPDATE CASCADE ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `vehicles` (
@@ -130,7 +136,10 @@ CREATE TABLE IF NOT EXISTS `vehicles` (
   `revision` INT UNSIGNED NOT NULL DEFAULT 1,
   `vehicle` VARCHAR(70) NOT NULL,
   `type` VARCHAR(70) NOT NULL,
-  `status` VARCHAR(70) NOT NULL
+  `status` VARCHAR(70) NOT NULL,
+  `barangay_id` INT UNSIGNED NULL,
+  CONSTRAINT `fk_vehicles_barangay` FOREIGN KEY (`barangay_id`) REFERENCES `barangays` (`id`)
+    ON UPDATE CASCADE ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `routes` (
@@ -139,6 +148,9 @@ CREATE TABLE IF NOT EXISTS `routes` (
   `origin_location_id` INT UNSIGNED NOT NULL,
   `destination_location_id` INT UNSIGNED NOT NULL,
   `notes` VARCHAR(70) NOT NULL,
+  `barangay_id` INT UNSIGNED NULL,
+  CONSTRAINT `fk_routes_barangay` FOREIGN KEY (`barangay_id`) REFERENCES `barangays` (`id`)
+    ON UPDATE CASCADE ON DELETE SET NULL,
   CONSTRAINT `fk_routes_origin` FOREIGN KEY (`origin_location_id`) REFERENCES `locations` (`id`)
     ON UPDATE CASCADE ON DELETE RESTRICT,
   CONSTRAINT `fk_routes_destination` FOREIGN KEY (`destination_location_id`) REFERENCES `locations` (`id`)
@@ -151,6 +163,9 @@ CREATE TABLE IF NOT EXISTS `incidents` (
   `incident` VARCHAR(70) NOT NULL,
   `location_id` INT UNSIGNED NOT NULL,
   `status` VARCHAR(70) NOT NULL,
+  `barangay_id` INT UNSIGNED NULL,
+  CONSTRAINT `fk_incidents_barangay` FOREIGN KEY (`barangay_id`) REFERENCES `barangays` (`id`)
+    ON UPDATE CASCADE ON DELETE SET NULL,
   CONSTRAINT `fk_incidents_location` FOREIGN KEY (`location_id`) REFERENCES `locations` (`id`)
     ON UPDATE CASCADE ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -203,7 +218,11 @@ CREATE TABLE IF NOT EXISTS `users` (
   `revision` INT UNSIGNED NOT NULL DEFAULT 1,
   `name` VARCHAR(70) NOT NULL,
   `role` VARCHAR(70) NOT NULL,
-  `status` VARCHAR(70) NOT NULL
+  `subtype` VARCHAR(32) NOT NULL DEFAULT 'Public User',
+  `barangay_id` INT UNSIGNED NULL,
+  `status` VARCHAR(70) NOT NULL,
+  CONSTRAINT `fk_users_barangay` FOREIGN KEY (`barangay_id`) REFERENCES `barangays` (`id`)
+    ON UPDATE CASCADE ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `accounts` (
@@ -216,6 +235,16 @@ CREATE TABLE IF NOT EXISTS `accounts` (
     ON UPDATE CASCADE ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS `remember_tokens` (
+  `account_id` INT UNSIGNED NOT NULL,
+  `token_hash` CHAR(64) NOT NULL PRIMARY KEY,
+  `expires_at` DATETIME NOT NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY `idx_remember_tokens_expiry` (`expires_at`),
+  CONSTRAINT `fk_remember_tokens_account` FOREIGN KEY (`account_id`) REFERENCES `accounts` (`id`)
+    ON UPDATE CASCADE ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS `activity` (
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   `module_key` VARCHAR(32) NOT NULL,
@@ -225,3 +254,121 @@ CREATE TABLE IF NOT EXISTS `activity` (
   CONSTRAINT `fk_activity_module` FOREIGN KEY (`module_key`) REFERENCES `modules` (`module_key`)
     ON UPDATE CASCADE ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Upgrade existing tables. Check each column and foreign key independently
+-- so interrupted imports can be resumed without dropping any records.
+
+-- users
+SET @tulong_ddl = IF(EXISTS (
+    SELECT 1 FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='users' AND COLUMN_NAME='subtype'
+), 'DO 0', 'ALTER TABLE `users` ADD COLUMN `subtype` VARCHAR(32) NOT NULL DEFAULT ''Public User'' AFTER `role`');
+PREPARE tulong_step FROM @tulong_ddl;
+EXECUTE tulong_step;
+DEALLOCATE PREPARE tulong_step;
+SET @tulong_ddl = IF(EXISTS (
+    SELECT 1 FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='users' AND COLUMN_NAME='barangay_id'
+), 'DO 0', 'ALTER TABLE `users` ADD COLUMN `barangay_id` INT UNSIGNED NULL AFTER `subtype`');
+PREPARE tulong_step FROM @tulong_ddl;
+EXECUTE tulong_step;
+DEALLOCATE PREPARE tulong_step;
+SET @tulong_ddl = IF(EXISTS (
+    SELECT 1 FROM information_schema.KEY_COLUMN_USAGE
+    WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='users' AND COLUMN_NAME='barangay_id'
+      AND REFERENCED_TABLE_SCHEMA=DATABASE() AND REFERENCED_TABLE_NAME='barangays' AND REFERENCED_COLUMN_NAME='id'
+), 'DO 0', 'ALTER TABLE `users` ADD CONSTRAINT `fk_users_barangay` FOREIGN KEY (`barangay_id`) REFERENCES `barangays` (`id`) ON UPDATE CASCADE ON DELETE SET NULL');
+PREPARE tulong_step FROM @tulong_ddl;
+EXECUTE tulong_step;
+DEALLOCATE PREPARE tulong_step;
+
+-- missing
+SET @tulong_ddl = IF(EXISTS (
+    SELECT 1 FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='missing' AND COLUMN_NAME='barangay_id'
+), 'DO 0', 'ALTER TABLE `missing` ADD COLUMN `barangay_id` INT UNSIGNED NULL AFTER `person_id`');
+PREPARE tulong_step FROM @tulong_ddl;
+EXECUTE tulong_step;
+DEALLOCATE PREPARE tulong_step;
+SET @tulong_ddl = IF(EXISTS (
+    SELECT 1 FROM information_schema.KEY_COLUMN_USAGE
+    WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='missing' AND COLUMN_NAME='barangay_id'
+      AND REFERENCED_TABLE_SCHEMA=DATABASE() AND REFERENCED_TABLE_NAME='barangays' AND REFERENCED_COLUMN_NAME='id'
+), 'DO 0', 'ALTER TABLE `missing` ADD CONSTRAINT `fk_missing_barangay` FOREIGN KEY (`barangay_id`) REFERENCES `barangays` (`id`) ON UPDATE CASCADE ON DELETE SET NULL');
+PREPARE tulong_step FROM @tulong_ddl;
+EXECUTE tulong_step;
+DEALLOCATE PREPARE tulong_step;
+
+-- teams
+SET @tulong_ddl = IF(EXISTS (
+    SELECT 1 FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='teams' AND COLUMN_NAME='barangay_id'
+), 'DO 0', 'ALTER TABLE `teams` ADD COLUMN `barangay_id` INT UNSIGNED NULL AFTER `assignment`');
+PREPARE tulong_step FROM @tulong_ddl;
+EXECUTE tulong_step;
+DEALLOCATE PREPARE tulong_step;
+SET @tulong_ddl = IF(EXISTS (
+    SELECT 1 FROM information_schema.KEY_COLUMN_USAGE
+    WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='teams' AND COLUMN_NAME='barangay_id'
+      AND REFERENCED_TABLE_SCHEMA=DATABASE() AND REFERENCED_TABLE_NAME='barangays' AND REFERENCED_COLUMN_NAME='id'
+), 'DO 0', 'ALTER TABLE `teams` ADD CONSTRAINT `fk_teams_barangay` FOREIGN KEY (`barangay_id`) REFERENCES `barangays` (`id`) ON UPDATE CASCADE ON DELETE SET NULL');
+PREPARE tulong_step FROM @tulong_ddl;
+EXECUTE tulong_step;
+DEALLOCATE PREPARE tulong_step;
+
+-- vehicles
+SET @tulong_ddl = IF(EXISTS (
+    SELECT 1 FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='vehicles' AND COLUMN_NAME='barangay_id'
+), 'DO 0', 'ALTER TABLE `vehicles` ADD COLUMN `barangay_id` INT UNSIGNED NULL AFTER `status`');
+PREPARE tulong_step FROM @tulong_ddl;
+EXECUTE tulong_step;
+DEALLOCATE PREPARE tulong_step;
+SET @tulong_ddl = IF(EXISTS (
+    SELECT 1 FROM information_schema.KEY_COLUMN_USAGE
+    WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='vehicles' AND COLUMN_NAME='barangay_id'
+      AND REFERENCED_TABLE_SCHEMA=DATABASE() AND REFERENCED_TABLE_NAME='barangays' AND REFERENCED_COLUMN_NAME='id'
+), 'DO 0', 'ALTER TABLE `vehicles` ADD CONSTRAINT `fk_vehicles_barangay` FOREIGN KEY (`barangay_id`) REFERENCES `barangays` (`id`) ON UPDATE CASCADE ON DELETE SET NULL');
+PREPARE tulong_step FROM @tulong_ddl;
+EXECUTE tulong_step;
+DEALLOCATE PREPARE tulong_step;
+
+-- routes
+SET @tulong_ddl = IF(EXISTS (
+    SELECT 1 FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='routes' AND COLUMN_NAME='barangay_id'
+), 'DO 0', 'ALTER TABLE `routes` ADD COLUMN `barangay_id` INT UNSIGNED NULL AFTER `notes`');
+PREPARE tulong_step FROM @tulong_ddl;
+EXECUTE tulong_step;
+DEALLOCATE PREPARE tulong_step;
+SET @tulong_ddl = IF(EXISTS (
+    SELECT 1 FROM information_schema.KEY_COLUMN_USAGE
+    WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='routes' AND COLUMN_NAME='barangay_id'
+      AND REFERENCED_TABLE_SCHEMA=DATABASE() AND REFERENCED_TABLE_NAME='barangays' AND REFERENCED_COLUMN_NAME='id'
+), 'DO 0', 'ALTER TABLE `routes` ADD CONSTRAINT `fk_routes_barangay` FOREIGN KEY (`barangay_id`) REFERENCES `barangays` (`id`) ON UPDATE CASCADE ON DELETE SET NULL');
+PREPARE tulong_step FROM @tulong_ddl;
+EXECUTE tulong_step;
+DEALLOCATE PREPARE tulong_step;
+
+-- incidents
+SET @tulong_ddl = IF(EXISTS (
+    SELECT 1 FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='incidents' AND COLUMN_NAME='barangay_id'
+), 'DO 0', 'ALTER TABLE `incidents` ADD COLUMN `barangay_id` INT UNSIGNED NULL AFTER `status`');
+PREPARE tulong_step FROM @tulong_ddl;
+EXECUTE tulong_step;
+DEALLOCATE PREPARE tulong_step;
+SET @tulong_ddl = IF(EXISTS (
+    SELECT 1 FROM information_schema.KEY_COLUMN_USAGE
+    WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='incidents' AND COLUMN_NAME='barangay_id'
+      AND REFERENCED_TABLE_SCHEMA=DATABASE() AND REFERENCED_TABLE_NAME='barangays' AND REFERENCED_COLUMN_NAME='id'
+), 'DO 0', 'ALTER TABLE `incidents` ADD CONSTRAINT `fk_incidents_barangay` FOREIGN KEY (`barangay_id`) REFERENCES `barangays` (`id`) ON UPDATE CASCADE ON DELETE SET NULL');
+PREPARE tulong_step FROM @tulong_ddl;
+EXECUTE tulong_step;
+DEALLOCATE PREPARE tulong_step;
+
+-- Fill only unassigned missing-person records with a known barangay.
+UPDATE `missing` m
+JOIN `people` p ON p.id=m.person_id
+SET m.barangay_id=p.barangay_id
+WHERE m.barangay_id IS NULL AND p.barangay_id IS NOT NULL;

@@ -1,7 +1,7 @@
 "use strict";
 const $ = selector => document.querySelector(selector);
 const page = $("#page");
-const dialog = $("dialog");
+const dialog = $("#editor").closest("dialog");
 const form = $("#editor");
 const authScreen = $("#auth-screen");
 let authState = {csrfToken:"",user:null};
@@ -12,7 +12,32 @@ const groups = {
   EVACUEES:["register","families","attendance","missing"],
   OPERATIONS:["operations","teams","vehicles","routes"],
   "RESPONSE & SUPPLIES":["incidents","supplies","medical","transfers"],
-  RECORDS:["evacuees","users"]
+  RECORDS:["evacuees","users","reports"]
+};
+const oversightGroups = {
+  OVERVIEW:["dashboard","reports"],
+  MONITORING:["centers","capacity","map"],
+  EVACUEES:["evacuees","families","attendance","missing"],
+  OPERATIONS:groups.OPERATIONS,
+  "RESPONSE & SUPPLIES":["incidents","supplies","transfers"],
+  ADMINISTRATION:["barangays","admins","users","activity"]
+};
+function moduleTitle(key) {
+  const labels = canCreateAdmin()
+    ? {dashboard:"City Dashboard",centers:"Center Monitoring",families:"Families",attendance:"Attendance",reports:"Citywide Reports"}
+    : authState.user?.role==="Admin"
+      ? {dashboard:"Barangay Dashboard",users:"Personnel Management",reports:"Barangay Reports"}
+      : {};
+  return labels[key] || modules[key][0];
+};
+const canAddRecord = key => {
+  if(!canWriteModule(key) || key==="users") return false;
+  const subtype = authState.user?.subtype;
+  return !(
+    (subtype==="Evacuation Center Personnel" && key==="centers") ||
+    (subtype==="Rescue Team" && key==="transfers") ||
+    (subtype==="Driver" && ["vehicles","transfers"].includes(key))
+  );
 };
 let current = "dashboard";
 const alerts = [
@@ -22,9 +47,47 @@ const alerts = [
 ];
 let activity = [];
 const identities = {};
-const canManageUsers = () => authState.user?.role === "Super Admin";
-const canWriteModule = key => canManageUsers() ||
-  (authState.user?.role === "Admin" && key !== "users");
+let dashboardCounts = null;
+let barangayOptions = [];
+const canManageUsers = () => ["Super Admin","Admin"].includes(authState.user?.role);
+const canCreateAdmin = () => authState.user?.role === "Super Admin";
+const userReadableModules = {
+  "Registration Officer":["centers","register","evacuees","families","attendance"],
+  "Evacuation Center Personnel":["centers","operations","supplies"],
+  "Rescue Team":["centers","teams","routes","incidents","transfers"],
+  "Driver":["centers","vehicles","routes","transfers"],
+  "Medical Personnel":["centers","medical"],
+  "Evacuee":["centers","incidents","missing"],
+  "Public User":["centers"]
+};
+const userWritableModules = {
+  "Registration Officer":["evacuees","families","attendance"],
+  "Evacuation Center Personnel":["centers","operations","supplies"],
+  "Rescue Team":["incidents","transfers"],
+  "Driver":["vehicles","transfers"],
+  "Medical Personnel":["medical"],
+  "Evacuee":["incidents","missing"],
+  "Public User":[]
+};
+const editableModules = new Set([
+  "centers","evacuees","families","attendance","missing","operations",
+  "teams","vehicles","routes","incidents","supplies","medical","transfers"
+]);
+const canReadModule = key => {
+  const role = authState.user?.role;
+  return (role === "Super Admin" && Object.values(oversightGroups).some(ids=>ids.includes(key))) ||
+    (role === "Admin" && Object.values(groups).some(ids=>ids.includes(key))) ||
+    (role === "User" && (
+      (userReadableModules[authState.user?.subtype] || ["centers"]).includes(key) ||
+      ["dashboard","capacity","map"].includes(key)
+    ));
+};
+const canWriteModule = key => {
+  const role = authState.user?.role;
+  return (key === "users" && canManageUsers()) ||
+    (role === "Admin" && editableModules.has(key)) ||
+    (role === "User" && (userWritableModules[authState.user?.subtype] || []).includes(key));
+};
 async function synchronize(change) {
   const response = await fetch("api.php", change ? {
     method:"POST",
@@ -37,13 +100,19 @@ async function synchronize(change) {
     error.status = response.status;
     throw error;
   }
+  dashboardCounts = result.summary || null;
+  for (const key of Object.keys(modules)) {
+    delete identities[key];
+    if (modules[key].length > 3) modules[key][3] = [];
+  }
   for (const [key,rows] of Object.entries(result.records)) {
     identities[key] = rows.map(([id,revision])=>({id,revision}));
     modules[key][3] = rows.map(row=>row.slice(2).map(value=>value??""));
   }
+  barangayOptions = result.barangays || [];
   activity = result.activity.map(({section,action,saved_at})=>[
-    modules[section][0],action,
-    new Date(saved_at.replace(" ","T")+"Z").toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}),
+    modules[section]?.[0] || section,action,
+    new Date(saved_at.replace(" ","T")+"Z").toLocaleString(),
     "#179345"
   ]);
 }
@@ -56,44 +125,99 @@ async function refreshAuthState() {
   if(!response.ok) throw new Error(result.error||"Could not check the sign-in status.");
   authState = {csrfToken:result.csrfToken,user:result.authenticated?result.user:null};
 }
-function renderAuth(mode,message="") {
+function showLanding(message="") {
+  window.onhashchange = null;
+  document.title = "T.U.L.O.N.G. | EMS Malabon";
+  $("#portal-status").textContent = message;
   document.body.classList.remove("authenticated");
   document.body.classList.add("auth-pending");
+}
+document.querySelectorAll("[data-access]").forEach(button=>{
+  button.onclick = ()=>renderAuth(button.dataset.access);
+});
+authScreen.onclose = ()=>{ if(!authScreen.open) authScreen.replaceChildren(); };
+function renderAuth(mode,message="") {
+  showLanding();
   const registering = mode==="register";
   authScreen.innerHTML = `<div class="auth-card">
+    <button type="button" class="auth-close" aria-label="Close window">&times;</button>
+    <div class="auth-art">
     <div class="auth-brand"><span class="brand-mark" aria-hidden="true">T</span>
       <div><b>T.U.L.O.N.G.</b><small>EMS Malabon</small></div></div>
-    <p class="auth-kicker">EMERGENCY MANAGEMENT SYSTEM</p>
-    <h1>${registering?"Create your account":"Welcome back"}</h1>
+    <img src="city.svg" alt="">
+    </div>
+    <div class="auth-content">
+    <h1 id="auth-title">${registering?"Create your account":"Welcome back"}</h1>
     <p class="auth-description">${registering?"Register to access the local EMS workspace.":"Sign in to continue to the EMS workspace."}</p>
     <p class="auth-error" role="alert">${escapeText(message)}</p>
-    <form id="auth-form">
+    <form id="auth-form" class="${registering?"auth-register":"auth-login"}">
       ${registering?'<label>Full name<input name="name" type="text" maxlength="70" autocomplete="name" required></label>':""}
-      <label>Username<input name="username" type="text" minlength="3" maxlength="32"
+      <label for="auth-username">Username
+      <input id="auth-username" name="username" type="text" minlength="3" maxlength="32"
+        pattern="[A-Za-z0-9._\\-]{3,32}" title="Use 3-32 letters, numbers, dots, dashes, or underscores."
         autocomplete="username" required></label>
-      <label>Password<input name="password" type="password" autocomplete="${registering?"new-password":"current-password"}"
-        ${registering?'minlength="12" maxlength="72"':""} required></label>
-      ${registering?'<label>Confirm password<input name="confirmPassword" type="password" autocomplete="new-password" minlength="12" maxlength="72" required></label>':""}
-      ${registering?'<small class="auth-hint">Username: 3-32 letters, numbers, dots, dashes, or underscores. Password: 12-72 characters. New accounts are regular users.</small>':""}
+      <div><label for="auth-password">Password</label>
+      <div class="auth-password">
+        <input id="auth-password" name="password" type="password" autocomplete="${registering?"new-password":"current-password"}"
+          ${registering?'minlength="12" maxlength="72"':""} required>
+        <button class="auth-password-toggle" type="button" aria-controls="auth-password"
+          aria-label="Show password" aria-pressed="false">Show</button>
+      </div></div>
+      ${registering?'<div><label for="auth-confirm-password">Confirm password</label><div class="auth-password"><input id="auth-confirm-password" name="confirmPassword" type="password" autocomplete="new-password" minlength="12" maxlength="72" required><button class="auth-password-toggle" type="button" aria-controls="auth-confirm-password" aria-label="Show password" aria-pressed="false">Show</button></div></div>':""}
+      ${!registering?'<label class="auth-remember"><input name="rememberMe" type="checkbox"> Remember me</label>':""}
+      ${registering?'<small class="auth-hint">Username: 3-32 characters. Password: at least 12 characters, up to 72 bytes.</small>':""}
       <button class="red auth-submit" type="submit">${registering?"Create account":"Sign in"}</button>
     </form>
+    ${!registering?'<details class="auth-switch"><summary>Forgot password?</summary><p>Email recovery is not available yet. Password resets are temporarily disabled.</p></details>':""}
     <p class="auth-switch">${registering?"Already have an account?":"New to T.U.L.O.N.G.?"}
       <button type="button" data-auth-mode="${registering?"login":"register"}">${registering?"Sign in":"Create an account"}</button>
     </p>
+    </div>
   </div>`;
-  authScreen.querySelector("[data-auth-mode]").onclick = event=>renderAuth(event.currentTarget.dataset.authMode);
+  authScreen.querySelector(".auth-close").onclick = ()=>authScreen.close();
+  if(!authScreen.open) authScreen.showModal();
+  authScreen.scrollTop = 0;
+  authScreen.querySelector("input").focus({preventScroll:true});
+  authScreen.querySelectorAll("[data-auth-mode]").forEach(button=>{
+    button.onclick = ()=>renderAuth(button.dataset.authMode);
+  });
+  authScreen.querySelectorAll(".auth-password-toggle").forEach(toggle=>{
+    toggle.onclick = ()=>{
+      const input = toggle.parentElement.querySelector("input");
+      const visible = input.type === "password";
+      input.type = visible ? "text" : "password";
+      toggle.textContent = visible ? "Hide" : "Show";
+      toggle.setAttribute("aria-label",`${visible?"Hide":"Show"} password`);
+      toggle.setAttribute("aria-pressed",String(visible));
+    };
+  });
+  if(registering) {
+    const password = authScreen.querySelector("#auth-password");
+    const confirmation = authScreen.querySelector("#auth-confirm-password");
+    const validatePasswords = ()=>{
+      const characters = Array.from(password.value).length;
+      const bytes = new TextEncoder().encode(password.value).length;
+      password.setCustomValidity(password.value && characters < 12
+        ? "Password must contain at least 12 characters."
+        : bytes > 72 ? "Password must be no more than 72 bytes long." : "");
+      confirmation.setCustomValidity(
+        confirmation.value && confirmation.value !== password.value ? "Passwords do not match." : ""
+      );
+    };
+    password.addEventListener("input",validatePasswords);
+    confirmation.addEventListener("input",validatePasswords);
+  }
   authScreen.querySelector("#auth-form").onsubmit = async event=>{
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
     const payload = {
       action:mode,
       username:formData.get("username"),
-      password:formData.get("password")
+      password:formData.get("password"),
+      rememberMe:!registering && formData.get("rememberMe") === "on"
     };
-    if(registering) {
-      payload.name = formData.get("name");
-      payload.confirmPassword = formData.get("confirmPassword");
-    }
+    if(registering) payload.name = formData.get("name");
+    if(registering) payload.confirmPassword = formData.get("confirmPassword");
     const submit = event.currentTarget.querySelector(".auth-submit");
     submit.disabled = true;
     try {
@@ -107,7 +231,10 @@ function renderAuth(mode,message="") {
       authState = {csrfToken:result.csrfToken,user:result.user};
       await startApplication();
     } catch(error) {
-      renderAuth(mode,error.message);
+      if(submit.isConnected && authScreen.open) {
+        authScreen.querySelector(".auth-error").textContent = error.message;
+        submit.disabled = false;
+      }
     }
   };
 }
@@ -123,7 +250,7 @@ async function signOut() {
     const result = await response.json();
     if(!response.ok) throw new Error(result.error||"Could not sign out.");
     await refreshAuthState();
-    renderAuth("login","You have signed out.");
+    showLanding("You have signed out.");
   } catch(error) {
     button.disabled = false;
     $(".green").textContent = error.message;
@@ -151,13 +278,16 @@ function cards(dashboard) {
   const total = centers.reduce((sum,r)=>sum+r[2],0);
   const people = centers.reduce((sum,r)=>sum+r[3],0);
   const items = dashboard
-    ? [["Total Evacuees",modules.evacuees[3].length],["Active Evacuation Centers",centers.length],
-       ["Registered Families",modules.families[3].length],["Missing Persons",modules.missing[3].length]]
+    ? [["Total Evacuees",dashboardCounts?.evacuees??modules.evacuees[3].length],["Active Evacuation Centers",centers.length],
+       ["Registered Families",dashboardCounts?.families??modules.families[3].length],["Missing Persons",dashboardCounts?.missing??modules.missing[3].length]]
     : [["Total Centers",centers.length],["Total Capacity",total],
        ["Occupants",people],["Available Slots",total-people]];
+  if(dashboard && authState.user?.role==="Super Admin") {
+    items.push(["Medical Cases",dashboardCounts?.medical??0,modules.medical[1]]);
+  }
   const symbols = ["♙","⌂","◎","⌕"];
-  return '<div class="cards">'+items.map(([name,value],i)=>
-    `<article><span class="card-symbol" aria-hidden="true">${symbols[i]}</span>
+  return '<div class="cards">'+items.map(([name,value,symbol],i)=>
+    `<article><span class="card-symbol" aria-hidden="true">${symbol ?? symbols[i] ?? ""}</span>
      <div>${name}<strong>${value}</strong></div></article>`).join("")+'</div>';
 }
 function capacity(limit) {
@@ -177,7 +307,8 @@ let activeMap = null;
 let cityMarkers = {};
 function mapPanel() {
   const centers = modules.centers[3];
-  const canEditCenters = canWriteModule("centers");
+  const canEditCenters = canWriteModule("centers") &&
+    !(authState.user?.role==="User" && authState.user?.subtype==="Evacuation Center Personnel");
   const mappedCount = centers.filter(row=>row[4]!=="" && row[5]!=="").length;
   const rows = centers.map((row,index)=>{
     const mapped = row[4]!=="" && row[5]!=="";
@@ -236,7 +367,7 @@ function initializeCityMap() {
     if(!Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
     const ratio = row[2] ? row[3]/row[2] : 0;
     const color = ratio>=1?"#ba0009":ratio>=.8?"#ed9200":"#168142";
-    const moveAction = canWriteModule("centers") ? '<br><button class="move-center">Move pin</button>' : "";
+    const moveAction = canAddRecord("centers") ? '<br><button class="move-center">Move pin</button>' : "";
     const marker = L.circleMarker([latitude,longitude],{
       radius:9,color:"#fff",weight:2,fillColor:color,fillOpacity:.95
     }).addTo(activeMap).bindPopup(
@@ -323,30 +454,185 @@ page.addEventListener("click",event=>{
 function records(key) {
   const [, ,fields,data] = modules[key];
   const canWrite = canWriteModule(key);
-  const canAdd = canWrite && key !== "users";
+  const canEditRows = canWrite &&
+    !(["incidents","missing"].includes(key) && authState.user?.role==="User" &&
+      (["Evacuee","Rescue Team"].includes(authState.user?.subtype)));
+  const canAdd = canAddRecord(key);
   const section = document.createElement("div");
   section.className = "panel";
   section.innerHTML = `<div class="toolbar"><input type="search" placeholder="Search records" aria-label="Search records">
-    ${canAdd?'<button class="red" data-add>+ Add record</button>':""}</div>
-    <div class="scroll"><table><thead><tr>${fields.map(f=>"<th>"+f+"</th>").join("")}${canWrite?"<th>Actions</th>":""}</tr></thead>
+    ${["admins","barangays"].includes(current)&&canCreateAdmin()?'<button class="red" data-add-admin>+ Add Admin</button>':""}
+    ${current==="users"&&canManageUsers()?'<button class="red" data-add-user>+ Add User</button>':""}
+    ${canAdd?`<button class="red" data-add>${key==="missing"&&authState.user?.subtype==="Evacuee"?"+ Submit report":"+ Add record"}</button>`:""}</div>
+    <div class="scroll"><table><thead><tr>${fields.map(f=>"<th>"+f+"</th>").join("")}${canEditRows?"<th>Actions</th>":""}</tr></thead>
     <tbody></tbody></table></div>`;
   page.append(section);
   const search = section.querySelector("input");
   const body = section.querySelector("tbody");
   function refresh() {
     const term = search.value.trim().toLowerCase();
-    body.innerHTML = data.map((row,i)=>row.join(" ").toLowerCase().includes(term)
+    body.innerHTML = data.map((row,i)=>{
+      if(key==="users" && (current==="admins") !== (row[2]==="Admin")) return "";
+      return row.join(" ").toLowerCase().includes(term)
       ? `<tr>${row.map((v,i)=>`<td data-field="${escapeText(fields[i])}">${escapeText(v)}</td>`).join("")}
-        ${canWrite?`<td><button data-index="${i}">Edit</button></td>`:""}</tr>`:"").join("") ||
-      `<tr><td colspan="${fields.length+(canWrite?1:0)}">No matching records.</td></tr>`;
+        ${canEditRows?`<td><button data-index="${i}">Edit</button></td>`:""}</tr>`:"";
+    }).join("") ||
+      `<tr><td colspan="${fields.length+(canEditRows?1:0)}">No matching records.</td></tr>`;
   }
   search.oninput = refresh;
   const addButton = section.querySelector("[data-add]");
   if(addButton) addButton.onclick = ()=>edit(key);
-  if(canWrite) {
-    body.onclick = e=>{ if(e.target.matches("button")) edit(key,Number(e.target.dataset.index)); };
+  const addAdminButton = section.querySelector("[data-add-admin]");
+  if(addAdminButton) addAdminButton.onclick = addAdmin;
+  const addUserButton = section.querySelector("[data-add-user]");
+  if(addUserButton) addUserButton.onclick = addUser;
+  if(canEditRows) {
+    body.onclick = e=>{
+      if(e.target.matches("[data-index]")) edit(key,Number(e.target.dataset.index));
+    };
   }
   refresh();
+}
+function barangayList() {
+  return `<datalist id="barangay-options">${barangayOptions.map(area=>
+    `<option value="${escapeText(area)}">`).join("")}</datalist>`;
+}
+function addAdmin() {
+  if(!canCreateAdmin()) return;
+  form.innerHTML = `<h2>Add Admin</h2>
+    <p>Create an active Admin account limited to one barangay. Admins can manage operational records and User accounts in that barangay.</p>
+    <p role="alert"></p>
+    <label>Full name<input name="name" type="text" maxlength="70" autocomplete="name" required></label>
+    <label>Username<input name="username" type="text" minlength="3" maxlength="32"
+      pattern="[A-Za-z0-9._\\-]{3,32}" title="Use 3-32 letters, numbers, dots, dashes, or underscores."
+      autocomplete="username" required></label>
+    <label>Assigned barangay<input name="barangay" type="text" maxlength="70" list="barangay-options" required></label>
+    ${barangayList()}
+    <label>Password<input name="password" type="password" minlength="12" maxlength="72" autocomplete="new-password" required></label>
+    <label>Confirm password<input name="confirmPassword" type="password" minlength="12" maxlength="72" autocomplete="new-password" required></label>
+    <div class="flex"><button type="button" data-cancel>Cancel</button><button class="red push" type="submit">Create Admin</button></div>`;
+  const password = form.querySelector('[name="password"]');
+  const confirmation = form.querySelector('[name="confirmPassword"]');
+  const validate = ()=>{
+    const characters = Array.from(password.value).length;
+    const bytes = new TextEncoder().encode(password.value).length;
+    password.setCustomValidity(password.value && characters < 12
+      ? "Password must contain at least 12 characters."
+      : bytes > 72 ? "Password must be no more than 72 bytes long." : "");
+    confirmation.setCustomValidity(
+      confirmation.value && confirmation.value !== password.value ? "Passwords do not match." : ""
+    );
+  };
+  password.addEventListener("input",validate);
+  confirmation.addEventListener("input",validate);
+  form.querySelector("[data-cancel]").onclick = ()=>dialog.close();
+  form.onsubmit = async event=>{
+    event.preventDefault();
+    const submit = form.querySelector('[type="submit"]');
+    submit.disabled = true;
+    try {
+      const values = new FormData(form);
+      const response = await fetch("auth.php",{
+        method:"POST",
+        headers:{"Content-Type":"application/json","X-CSRF-Token":authState.csrfToken},
+        body:JSON.stringify({
+          action:"createAdmin",
+          name:values.get("name"),
+          username:values.get("username"),
+          barangay:values.get("barangay"),
+          password:values.get("password"),
+          confirmPassword:values.get("confirmPassword")
+        })
+      });
+      const result = await response.json();
+      if(!response.ok) throw new Error(result.error||"Could not create the Admin account.");
+      const {id,revision,name,username,role,status} = result.account;
+      modules.users[3].push([name,username,role,"Administrator",result.account.barangay,status]);
+      if(!barangayOptions.includes(result.account.barangay)) barangayOptions.push(result.account.barangay);
+      identities.users.push({id,revision});
+      dialog.close();
+      render();
+    } catch(error) {
+      form.querySelector("[role=alert]").textContent = error.message;
+      submit.disabled = false;
+    }
+  };
+  dialog.showModal();
+}
+function addUser() {
+  if(!canManageUsers()) return;
+  const subtypes = [
+    "Registration Officer","Evacuation Center Personnel","Rescue Team",
+    "Driver","Medical Personnel","Evacuee","Public User"
+  ];
+  const isAdmin = authState.user?.role==="Admin";
+  const assignedArea = authState.user?.barangay || "";
+  form.innerHTML = `<h2>Add User</h2>
+    <p>Create an operational account. Public registration continues to create unassigned Public User accounts.</p>
+    <p role="alert"></p>
+    <label>Full name<input name="name" type="text" maxlength="70" autocomplete="name" required></label>
+    <label>Username<input name="username" type="text" minlength="3" maxlength="32"
+      pattern="[A-Za-z0-9._\\-]{3,32}" autocomplete="username" required></label>
+    <label>User subtype<select name="subtype" required>${subtypes.map(value=>
+      `<option value="${value}">${value}</option>`).join("")}</select></label>
+    <label>Assigned barangay<input name="barangay" type="text" maxlength="70"
+      ${isAdmin?`value="${escapeText(assignedArea)}" readonly`:''} list="barangay-options"></label>
+    ${barangayList()}
+    <label>Password<input name="password" type="password" minlength="12" maxlength="72" autocomplete="new-password" required></label>
+    <label>Confirm password<input name="confirmPassword" type="password" minlength="12" maxlength="72" autocomplete="new-password" required></label>
+    <div class="flex"><button type="button" data-cancel>Cancel</button><button class="red push" type="submit">Create User</button></div>`;
+  const password = form.querySelector('[name="password"]');
+  const confirmation = form.querySelector('[name="confirmPassword"]');
+  const subtype = form.querySelector('[name="subtype"]');
+  const barangay = form.querySelector('[name="barangay"]');
+  const validate = ()=>{
+    const characters = Array.from(password.value).length;
+    const bytes = new TextEncoder().encode(password.value).length;
+    password.setCustomValidity(password.value && characters < 12
+      ? "Password must contain at least 12 characters."
+      : bytes > 72 ? "Password must be no more than 72 bytes long." : "");
+    confirmation.setCustomValidity(
+      confirmation.value && confirmation.value !== password.value ? "Passwords do not match." : ""
+    );
+    barangay.required = isAdmin || subtype.value !== "Public User";
+  };
+  password.addEventListener("input",validate);
+  confirmation.addEventListener("input",validate);
+  subtype.addEventListener("change",validate);
+  validate();
+  form.querySelector("[data-cancel]").onclick = ()=>dialog.close();
+  form.onsubmit = async event=>{
+    event.preventDefault();
+    const submit = form.querySelector('[type="submit"]');
+    submit.disabled = true;
+    try {
+      const values = new FormData(form);
+      const response = await fetch("auth.php",{
+        method:"POST",
+        headers:{"Content-Type":"application/json","X-CSRF-Token":authState.csrfToken},
+        body:JSON.stringify({
+          action:"createUser",
+          name:values.get("name"),
+          username:values.get("username"),
+          subtype:values.get("subtype"),
+          barangay:values.get("barangay"),
+          password:values.get("password"),
+          confirmPassword:values.get("confirmPassword")
+        })
+      });
+      const result = await response.json();
+      if(!response.ok) throw new Error(result.error||"Could not create the User account.");
+      const {id,revision,name,username,role,subtype:userSubtype,barangay:userBarangay,status} = result.account;
+      modules.users[3].push([name,username,role,userSubtype,userBarangay,status]);
+      identities.users.push({id,revision});
+      dialog.close();
+      render();
+    } catch(error) {
+      form.querySelector("[role=alert]").textContent = error.message;
+      submit.disabled = false;
+    }
+  };
+  dialog.showModal();
 }
 function edit(key,index,coordinates) {
   if(!canWriteModule(key) || (key==="users" && index===undefined)) return;
@@ -360,12 +646,40 @@ function edit(key,index,coordinates) {
         const selected = values[i]??"";
         const options = modules.centers[3].map(([center])=>
           `<option value="${escapeText(center)}" ${center===selected?"selected":""}>${escapeText(center)}</option>`).join("");
-        return `<label>${f}<select required><option value="">Select a center</option>${options}</select></label>`;
+        const fixed = key==="transfers" && !canAddRecord(key);
+        return `<label>${f}<select required ${fixed?"disabled":""}><option value="">Select a center</option>${options}</select></label>`;
       }
       if(key==="users" && ["Role","Status"].includes(f)) {
-        const options = f==="Role" ? ["Super Admin","Admin","User"] : ["Active","Inactive"];
-        return `<label>${f}<select required>${options.map(option=>
+        const fixedAccount = values[1] === "Super_Admin";
+        const options = f==="Role"
+          ? fixedAccount ? ["Super Admin"] : authState.user?.role==="Admin" ? ["User"] : ["Admin","User"]
+          : fixedAccount ? ["Active"] : ["Active","Inactive"];
+        const fixed = fixedAccount || (f==="Role" && authState.user?.role==="Admin");
+        return `<label>${f}<select ${fixed?`disabled data-user-${f.toLowerCase()}`:`data-user-${f.toLowerCase()}`} required>${options.map(option=>
           `<option value="${option}" ${option===values[i]?"selected":""}>${option}</option>`).join("")}</select></label>`;
+      }
+      if(key==="users" && f==="Subtype") {
+        const fixedAccount = values[1] === "Super_Admin";
+        const options = values[2] === "Admin" || values[2] === "Super Admin"
+          ? ["Administrator"]
+          : [
+              "Registration Officer","Evacuation Center Personnel","Rescue Team",
+              "Driver","Medical Personnel","Evacuee","Public User"
+            ];
+        return `<label>${f}<select data-user-subtype ${fixedAccount?"disabled":""} required>${options.map(option=>
+          `<option value="${option}" ${option===values[i]?"selected":""}>${option}</option>`).join("")}</select></label>`;
+      }
+      if(f==="Barangay") {
+        const fixedAccount = key==="users" && values[1] === "Super_Admin";
+        const fixedAdminArea = key==="users" && authState.user?.role==="Admin";
+        const fixedUserArea = key!=="users" && authState.user?.role!=="Super Admin";
+        const required = key!=="users" || values[2]==="Admin" ||
+          (values[2]==="User" && values[3]!=="Public User");
+        const value = fixedAdminArea ? authState.user?.barangay || "" :
+          fixedUserArea ? authState.user?.barangay || "" : values[i]??"";
+        return `<label>${f}<input type="text" maxlength="70" list="barangay-options"
+          ${required?"required":""} ${fixedAccount||fixedAdminArea||fixedUserArea?"readonly":""}
+          value="${escapeText(value)}"></label>${fixedAccount||fixedAdminArea||fixedUserArea?"":barangayList()}`;
       }
       const coordinate = ["Latitude","Longitude"].includes(f);
       const numeric = ["Age","Capacity","Occupants","Quantity","Members"].includes(f);
@@ -373,11 +687,43 @@ function edit(key,index,coordinates) {
         ? `type="number" min="${f==="Latitude"?-90:-180}" max="${f==="Latitude"?90:180}" step="any"`
         : numeric ? 'type="number" min="'+(["Capacity","Members"].includes(f)?1:0)+'" step="1" max="1000000"'
         : 'type="text" maxlength="70" pattern=".*\\S.*"';
-      const readonly = key==="users" && f==="Username";
-      return `<label>${f}<input ${readonly?"readonly":""} ${coordinate?"":"required"} ${input} value="${escapeText(values[i]??"")}"></label>`;
+      const readonly = key==="users" && (f==="Username" || (values[1]==="Super_Admin" && f==="Name"));
+      const subtypeReadonly =
+        (authState.user?.role==="User" && authState.user?.subtype==="Evacuation Center Personnel" &&
+          key==="centers" && !["Capacity","Occupants"].includes(f)) ||
+        (authState.user?.role==="User" && authState.user?.subtype==="Driver" &&
+          key==="vehicles" && f!=="Status") ||
+        (authState.user?.role==="User" &&
+          ["Driver","Rescue Team"].includes(authState.user?.subtype) &&
+          key==="transfers" && f!=="Status");
+      return `<label>${f}<input ${readonly||subtypeReadonly?"readonly":""} ${coordinate?"":"required"} ${input} value="${escapeText(values[i]??"")}"></label>`;
     }).join("")+`<div class="flex"><button type="button">Cancel</button><button class="red push">Save</button></div>`;
   form.querySelector("button").onclick = ()=>dialog.close();
   const identity = identities[key][index];
+  if(key==="users") {
+    const roleField = form.querySelector("[data-user-role]");
+    const subtypeField = form.querySelector("[data-user-subtype]");
+    const barangayField = form.querySelector('input[list="barangay-options"]');
+    const updateAccountRequirements = ()=>{
+      if(!roleField || !subtypeField || !barangayField) return;
+      const options = roleField.value==="User"
+        ? [
+            "Registration Officer","Evacuation Center Personnel","Rescue Team",
+            "Driver","Medical Personnel","Evacuee","Public User"
+          ] : ["Administrator"];
+      if(subtypeField.options.length!==options.length ||
+         Array.from(subtypeField.options).some((option,index)=>option.value!==options[index])) {
+        subtypeField.innerHTML = options.map(option=>
+          `<option value="${option}">${option}</option>`).join("");
+      }
+      if(!options.includes(subtypeField.value)) subtypeField.value=options[0];
+      barangayField.required = roleField.value==="Admin" ||
+        (roleField.value==="User" && subtypeField.value!=="Public User");
+    };
+    if(roleField) roleField.addEventListener("change",updateAccountRequirements);
+    if(subtypeField) subtypeField.addEventListener("change",updateAccountRequirements);
+    updateAccountRequirements();
+  }
   form.onsubmit = async e=>{
     e.preventDefault();
     const inputs = Array.from(form.querySelectorAll("input,select"));
@@ -395,12 +741,14 @@ function edit(key,index,coordinates) {
     try {
       await synchronize({key,row,...identity});
       if(key==="users") {
+        const previousRole = authState.user?.role;
         await refreshAuthState();
         if(!authState.user) {
           dialog.close();
           renderAuth("login","Your account is no longer active. Sign in with an active account.");
           return;
         }
+        if(previousRole !== authState.user.role) await synchronize();
       }
     } catch (error) {
       if (submit.isConnected) {
@@ -420,22 +768,22 @@ function edit(key,index,coordinates) {
 function render() {
   const id = location.hash.slice(1);
   current = Object.hasOwn(modules,id)?id:"dashboard";
-  if(current==="users" && !canManageUsers()) {
+  if(!canReadModule(current)) {
     current = "dashboard";
     location.hash = "dashboard";
   }
   if(activeMap) activeMap.remove();
   activeMap = null;
   cityMarkers = {};
-  const title = modules[current][0];
+  const title = moduleTitle(current);
   let category;
-  const visibleGroups = Object.entries(groups)
-    .map(([group,ids])=>[group,ids.filter(key=>key!=="users"||canManageUsers())])
+  const visibleGroups = Object.entries(canCreateAdmin()?oversightGroups:groups)
+    .map(([group,ids])=>[group,ids.filter(canReadModule)])
     .filter(([,ids])=>ids.length>0);
   $("nav").innerHTML = visibleGroups.map(([group,ids])=>{
     if(ids.includes(current)) category=group;
     return "<label>"+group+"</label>"+ids.map(key=>{
-      const [name,icon] = modules[key];
+      const name = moduleTitle(key), icon = modules[key][1];
       const selected = key===current?'class="active" aria-current="page"':"";
       return `<button data-id="${key}" ${selected}><i aria-hidden="true">${icon}</i>${name}</button>`;
     }).join("");
@@ -445,27 +793,54 @@ function render() {
     <div class="tag">${current==="dashboard"?"COMMAND CENTER":category}</div>
     <h1>${title}</h1></div>`;
   if(current==="dashboard") {
-    page.innerHTML += cards(true)+'<div class="grid">'+mapPanel()+'<div class="stack">'+
-      feed("Sample Alerts",alerts,"red",true)+feed("Recent Activity",activity.slice(0,4),"black",true)+
+    page.innerHTML += cards(authState.user?.subtype!=="Public User")+'<div class="grid">'+mapPanel()+'<div class="stack">'+
+      feed("Sample Alerts",alerts,"red",true)+(canCreateAdmin()?feed("Recent Activity",activity.slice(0,4),"black",true):"")+
       "</div></div>"+capacity(4)+'<p class="note">Alerts are examples. Map markers appear when center coordinates are saved.</p>';
   } else if(current==="capacity") page.innerHTML += cards(false)+capacity();
   else if(current==="map") page.innerHTML += mapPanel();
-  else if(current==="register") {
+  else if(current==="admins") records("users");
+  else if(current==="activity") {
+    modules.activity[3] = activity.map(row=>row.slice(0,3));
+    page.innerHTML += '<p class="note">Latest 100 recorded changes</p>';
+    records(current);
+  } else if(current==="reports") {
+    page.innerHTML += cards(true)+cards(false);
+    modules.reports[3] = modules.centers[3].map(([name,area,max,count])=>
+      [name,area,max,count,Math.max(0,max-count),max?Math.round(count*100/max)+"%":"N/A"]);
+    records(current);
+  } else if(current==="barangays") {
+    page.innerHTML += '<p class="note">Add an admin with a new barangay name to register it. Change assignments in Admin Accounts.</p>';
+    modules.barangays[3] = barangayOptions.map(area=>{
+      const centers = modules.centers[3].filter(row=>row[1]===area);
+      const admins = modules.users[3].filter(row=>row[2]==="Admin" && row[4]===area && row[5]==="Active");
+      return [area,admins.map(row=>row[0]).join(", ") || "Unassigned",centers.length,
+        centers.reduce((sum,row)=>sum+row[3],0),centers.reduce((sum,row)=>sum+row[2],0)];
+    });
+    records(current);
+  } else if(current==="register") {
     page.innerHTML += '<div class="panel toolbar"><button class="red">Register evacuee</button><a href="#evacuees">View evacuees</a></div>';
     $(".toolbar button").onclick = ()=>edit("evacuees");
     edit("evacuees");
   } else {
     if(current==="centers") page.innerHTML += cards(false);
+    if(canCreateAdmin() && current!=="users") {
+      page.innerHTML += '<p class="note">Citywide records · Read only</p>';
+    }
     records(current);
   }
   initializeCityMap();
   window.scrollTo(0,0);
 }
 async function startApplication() {
+  authScreen.close();
   document.body.classList.remove("auth-pending");
   document.body.classList.add("authenticated");
   $("#account-name").textContent = authState.user.name;
-  $("#account-role").textContent = authState.user.role;
+  $("#account-role").textContent = [
+    authState.user.role,
+    authState.user.subtype && authState.user.role==="User" ? authState.user.subtype : "",
+    authState.user.barangay || ""
+  ].filter(Boolean).join(" · ");
   $("#account-link").href = canManageUsers() ? "#users" : "#dashboard";
   $("#logout").disabled = false;
   $("#logout").onclick = signOut;
@@ -491,17 +866,17 @@ async function startApplication() {
 }
 async function start() {
   if(location.protocol==="file:") {
-    renderAuth("login","Open this application through Apache at http://localhost/TULong/.");
+    showLanding("Open this application through a local PHP server to sign in.");
     return;
   }
   try {
     await refreshAuthState();
   } catch(error) {
-    renderAuth("login",error.message);
+    showLanding(error.message);
     return;
   }
   if(!authState.user) {
-    renderAuth("login");
+    showLanding();
     return;
   }
   await startApplication();

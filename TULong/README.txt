@@ -3,18 +3,16 @@
 1. Copy the entire TULong folder to C:\xampp\htdocs\TULong.
    Keep tulong.sql outside htdocs. Do not put it in mysql\data.
 2. Start Apache and MySQL in the XAMPP Control Panel.
-3. For a fresh install, open http://localhost/phpmyadmin/ and import
-   tulong.sql. It creates the normalized tulong schema.
-   For an existing installation, back up tulong first, then run the
-   upgrade-3nf.sql file from the original project folder once against tulong.
-   Keep that migration file outside htdocs. It preserves current
-   records while replacing repeated center, barangay, location, supply-item,
-   and person text with related IDs and foreign keys. Shared descriptive data
-   is stored in people, barangays, locations, supply_items, and modules.
-   Related module rows reference these records and centers through foreign keys.
+3. Back up your existing database if applicable. Open http://localhost/phpmyadmin/
+   and import tulong.sql. This single file creates a fresh database or upgrades
+   an existing normalized (3NF) installation. It adds missing tables, barangay
+   assignments and user subtypes without dropping existing tables or records.
 4. Copy config.example.php to config.php. Defaults are 127.0.0.1, port 3306,
    database tulong, user root and an empty password. Adjust to your local MySQL
-   credentials. Do not commit config.php.
+   credentials. Before the first app visit, set the private
+   bootstrap_super_admin_password value in config.php. The first request creates
+   the active Super_Admin account with that password; remove the setting after
+   setup. Never commit config.php.
 5. Open http://localhost/TULong/ through Apache. If Apache uses a different
    port, include it in both URLs. Do not double-click index.html.
 
@@ -22,21 +20,43 @@ Requires PHP 8 with PDO MySQL and MySQL 8 or MariaDB 10.4+.
 Export tulong in phpMyAdmin to back up data. A fresh install starts empty.
 Login and open self-registration are enabled for localhost. New accounts use
 a 12-character-minimum password and are stored in the separate accounts table
-with a password hash; the users table remains the directory. All signed-in
-accounts receive one of three enforced roles:
-Super Admin can manage all modules and login-account roles/status.
-Admin can create and edit operational records, but cannot manage accounts.
-User can view records but cannot save changes.
-Open registration remains enabled; new accounts start as User. Register the
-intended Super Admin account, then promote it once in phpMyAdmin:
-
-UPDATE users u JOIN accounts a ON a.user_id=u.id
-SET u.role='Super Admin'
-WHERE a.username='YOUR_USERNAME' AND u.status='Active';
-
-Super Admins can promote other registered accounts to Admin or User. Keep at
-least one active Super Admin. Keep Apache off public networks and only register
-accounts you trust.
+with a password hash; the users table remains the directory. Remember me keeps
+the current browser signed in for up to 30 days using a revocable token.
+Accounts use three roles. Super Admin has system-wide oversight, manages all
+accounts and creates barangay-scoped Admin accounts. The single Super_Admin
+account is created on first use and cannot be demoted or disabled. Admins manage
+operational records and User accounts only within their assigned barangay.
+Super Admin can view citywide operational records (medical counts only),
+manage accounts, and review the latest 100 saved changes. Only barangay
+Admins and authorized personnel can change operations. Barangay Management lists
+coverage and active admins. Add an Admin with a new barangay name to create it.
+Admin Accounts and User Management separate the account lists. Reports show
+current capacity and occupancy citywide or within the Admin's barangay.
+User access is limited by subtype and assigned barangay:
+Registration Officer (evacuees, families and attendance); Evacuation Center
+Personnel (centers, operations and supplies); Rescue Team (teams, routes,
+incidents and transfers); Driver (vehicles, routes and transfers); Medical
+Personnel (medical assistance); Evacuee (centers, incident and missing-person
+reporting); or Public User (center information only). Evacuees can submit
+missing-person reports but cannot view them. Medical case details are available to
+Medical Personnel and assigned-barangay Admins; Super Admin sees only the
+aggregate medical case count. Users without an assigned barangay can only
+access public center information.
+Center Personnel can change capacity and occupancy but not center identity.
+Drivers can update vehicle status; Drivers and Rescue Teams can update transfer
+status. Evacuees and Rescue Teams can submit incident reports but cannot edit
+existing reports. Operational records are scoped by barangay and subtype;
+individual assignment of each record to a specific User account is not yet
+modeled.
+Open registration remains enabled; registration creates unassigned Public User
+accounts. Super_Admin can assign User subtype and barangay in User Management.
+Super_Admin can create Admin accounts and assign their barangay. Any additional
+Super Admin accounts are demoted to Admin on app startup. Keep Apache off public
+networks and only register accounts you trust.
+The import fills missing-person barangays from linked people when available.
+Assign any remaining unassigned legacy operational records to their
+correct barangays in the database before relying on barangay views. Assign
+existing Admin accounts to barangays in Admin Accounts.
 Evacuee registrations count toward Total Evacuees. Center
 occupancy is entered separately. Attendance and transfers do not change it.
 Activity shows the last 100 saves. Refresh to see changes from another tab.
@@ -52,3 +72,6 @@ Map coordinates are optional; the map defaults to Malabon City.
 Local development only. Use fictional information. Alerts are illustrations.
 Keep this installation off public networks.
 
+
+Password recovery
+Password resets are disabled pending email verification support.

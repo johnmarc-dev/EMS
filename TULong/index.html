@@ -7,13 +7,49 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
     integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="landing.css">
   <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
     integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script defer src="modules.js"></script>
   <script defer src="script.js"></script>
 </head>
 <body class="auth-pending">
-  <section id="auth-screen" aria-live="polite"></section>
+  <div id="landing" role="main">
+    <div class="portal-bar">
+      <div class="portal-wrap">
+        <div class="portal-brand">
+          <svg viewBox="0 0 48 52" aria-hidden="true"><path d="M24 2 45 10v14q0 16-21 26Q3 40 3 24V10Z" fill="#ce0712" stroke="white" stroke-width="2"/><path d="M10 24 24 12l14 12M14 23v11h20V23M24 21v10m-5-5h10" fill="none" stroke="white" stroke-width="3"/></svg>
+          <div>T.U.L.O.N.G.<small>EMS Malabon</small></div>
+        </div>
+        <div class="portal-actions">
+          <button data-access="login">Log in</button>
+          <button class="portal-primary" data-access="register">Register</button>
+        </div>
+      </div>
+    </div>
+    <div class="portal-wrap portal-hero">
+      <div class="portal-copy">
+        <div class="portal-location"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 23S3 13 3 10a9 9 0 1 1 18 0c0 4-9 13-9 13Z" fill="currentColor"/><circle cx="12" cy="10" r="3.5" fill="white"/></svg>Malabon City, NCR</div>
+        <h1>Evacuation<br>Management<br><span>System</span></h1>
+        <p>Find evacuation centers in Malabon, check available space, and explore the city map.</p>
+        <div class="portal-actions">
+          <button class="portal-primary" data-access="login">Log in <span aria-hidden="true">→</span></button>
+          <button data-access="register">Create an account</button>
+        </div>
+      </div>
+      <img src="city.svg" class="portal-city" alt="" width="740" height="560">
+    </div>
+    <div class="portal-wrap portal-features">
+      <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 11 10-8 10 8M5 9v12h14V9M9 21v-7h6v7"/></svg>
+        <div><h2>Evacuation centers</h2><p>Browse shelters by barangay.</p></div></div>
+      <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 17v-5h3v5zM11 17V8h3v9zM17 17V3h3v14z"/></svg>
+        <div><h2>Center capacity</h2><p>See occupancy and remaining slots.</p></div></div>
+      <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15M15 6v15"/></svg>
+        <div><h2>Interactive map</h2><p>Locate centers and explore nearby areas.</p></div></div>
+    </div>
+    <p id="portal-status" role="status"></p>
+  </div>
+  <dialog id="auth-screen" aria-labelledby="auth-title"></dialog>
   <div id="shade"></div>
   <aside id="sidebar">
     <div class="brand">

@@ -30,16 +30,19 @@ function currentSessionUser(PDO $db): ?array {
         return null;
     }
     $stmt = $db->prepare(
-        "SELECT a.user_id,a.username,u.name,u.status,u.role
+        "SELECT a.user_id,a.username,a.password_hash,u.name,u.status,u.role,u.subtype,u.barangay_id,b.name AS barangay
          FROM accounts a JOIN users u ON u.id=a.user_id
+         LEFT JOIN barangays b ON b.id=u.barangay_id
          WHERE a.user_id=?"
     );
     $stmt->execute([$id]);
     $user = $stmt->fetch(PDO::FETCH_ASSOC);
-    if (!$user || $user['status'] !== 'Active') {
-        unset($_SESSION['user_id']);
+    if (!$user || $user['status'] !== 'Active' ||
+        !hash_equals(hash('sha256',$user['password_hash']), $_SESSION['credential'] ?? '')) {
+        unset($_SESSION['user_id'],$_SESSION['credential']);
         return null;
     }
+    unset($user['password_hash']);
     return $user;
 }
 
@@ -52,11 +55,15 @@ function validCsrfHeader(): bool {
 function establishSession(array $user): array {
     session_regenerate_id(true);
     $_SESSION['user_id'] = (int)$user['user_id'];
+    $_SESSION['credential'] = hash('sha256',$user['password_hash']);
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
     return [
         'name'=>$user['name'],
         'username'=>$user['username'],
         'role'=>$user['role'],
+        'subtype'=>$user['subtype'],
+        'barangay_id'=>$user['barangay_id'] === null ? null : (int)$user['barangay_id'],
+        'barangay'=>$user['barangay'],
         'csrfToken'=>$_SESSION['csrf_token']
     ];
 }

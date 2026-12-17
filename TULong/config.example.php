@@ -5,5 +5,6 @@ return [
     'port' => 3306,
     'database' => 'tulong',
     'username' => 'root',
-    'password' => ''
+    'password' => '',
+    'bootstrap_super_admin_password' => ''
 ];
