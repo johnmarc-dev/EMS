@@ -9,7 +9,7 @@ const modules = {
   capacity: ["Evacuation Center Capacity Monitoring","▥"],
   map: ["Evacuation Map","◇"],
   register: ["Evacuee Registration","⊕"],
-  evacuees: ["Evacuees List","☷",["Name","Age","Barangay","Center"]],
+  evacuees: ["Evacuees List","☷",["Name","Age","Barangay","Center","Attendance"]],
   families: ["Family Registration","◎",["Family head","Members","Center"]],
   attendance: ["Check-in & Check-out","⇄",["Name","Center","Action","Time"]],
   missing: ["Missing Person Monitoring","⌕",["Name","Age","Barangay","Last seen","Status"]],

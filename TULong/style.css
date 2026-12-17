@@ -534,8 +534,16 @@ body.auth-pending #sidebar,body.auth-pending main,body.auth-pending #shade {disp
 .auth-card label {display:block;margin:0;font-weight:600}
 .auth-card input {display:block;margin-top:6px}
 .auth-password {display:flex;align-items:center;position:relative}
-.auth-password input {padding-right:68px}
-.auth-password-toggle {position:absolute;right:5px;padding:6px 8px;color:#a00008;font-size:12px}
+.auth-password input {padding-right:48px}
+.auth-password input::-ms-reveal {display:none}
+.auth-password .auth-password-toggle {
+  position:absolute;right:3px;bottom:1px;width:40px;height:calc(100% - 8px);
+  display:grid;place-items:center;padding:0;background:transparent;border:0;
+  box-shadow:none;color:#525462
+}
+.auth-password-toggle[aria-pressed="false"] .eye-slash {display:none}
+.auth-password .auth-password-toggle:hover {color:#a00008}
+.auth-password-toggle:focus-visible {outline:2px solid #a00008;outline-offset:-3px}
 .auth-card .auth-remember {display:flex;align-items:center;gap:8px;font-weight:400}
 .auth-card .auth-remember input {width:16px;height:16px;margin:0}
 .auth-hint {margin-top:-5px;color:#62626e;line-height:1.45}
@@ -610,3 +618,29 @@ body.auth-pending #sidebar,body.auth-pending main,body.auth-pending #shade {disp
   border-radius:50%;color:#202232;font:bold 14px Arial;box-shadow:0 1px 5px #0005}
 .center-marker span::after {content:"";position:absolute;bottom:0;border:8px solid transparent;border-top:12px solid var(--pin-color);border-bottom:0;z-index:-1}
 .map-panel > #map-reset {color:#930412;margin:0 12px 8px}
+
+.role-actions button,.toolbar [data-print] {background:#fff;border:1px solid #d9dae2;border-radius:9px;min-height:44px;color:#8c0311;font-weight:bold}
+.role-actions button:hover,.toolbar [data-print]:hover {background:#ffebee}
+.save-feedback {position:fixed;bottom:20px;right:16px;max-width:calc(100vw - 32px);padding:14px 20px;background:#135936;color:white;border-radius:10px;z-index:10}
+td [data-attend],td [data-transfer] {color:#14503e}
+@media print {
+  aside,header,.toolbar,.hero::after,.save-feedback {display:none!important}
+  body,main,#page,.scroll,.panel {overflow:visible!important;height:auto!important;margin:0!important;padding:0!important;box-shadow:none}
+  main {width:100%!important}
+  .cards {grid-template-columns:repeat(3,1fr)}
+  table {width:100%;min-width:0}
+  tr,article {break-inside:avoid}
+}
+
+.audit-log .toolbar {align-items:flex-end}
+.audit-log label {display:grid;gap:6px;font-weight:600;min-width:0;flex:1 1 140px}
+.audit-log label:first-child {flex-basis:200px}
+.audit-log :is(input,select) {font-weight:400;min-width:0;height:44px}
+.audit-log .note {padding:0 14px;margin:6px 0 16px}
+.audit-log td {white-space:normal;overflow-wrap:anywhere}
+.audit-log [data-more] {margin:12px;color:#930412}
+.audit-log [hidden] {display:none}
+@media(min-width:701px){
+  .audit-log table {min-width:960px}
+  .audit-log td:last-child {min-width:215px}
+}

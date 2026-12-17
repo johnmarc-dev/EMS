@@ -27,7 +27,7 @@ accounts and creates barangay-scoped Admin accounts. The single Super_Admin
 account is created on first use and cannot be demoted or disabled. Admins manage
 operational records and User accounts only within their assigned barangay.
 Super Admin can view citywide operational records (medical counts only),
-manage accounts, and review the latest 100 saved changes. Only barangay
+manage accounts, and review saved changes in the Activity Log. Only barangay
 Admins and authorized personnel can change operations. Barangay Management lists
 coverage and active admins. Add an Admin with a new barangay name to create it.
 Admin Accounts and User Management separate the account lists. Reports show
@@ -64,7 +64,14 @@ For an occupied center, reconcile the physical roster before resuming operations
 subtract already counted residents from the manual total before entering their
 initial check-ins. Historical entries are not replayed. Cancel old unlinked
 transfers and recreate them with the registered evacuee selector.
-Activity shows the last 100 saves. Refresh to see changes from another tab.
+Reimport tulong.sql before installing the audit update to create activity_details.
+The Super Admin Activity Log starts with the latest 100 entries. Load older
+entries to extend search and CSV export. Dates use the browser's local time.
+Older entries without actor details display Unknown. Only application saves
+and account creation are logged. Direct SQL changes require manual refresh.
+Dashboard, map, capacity, reports and Activity Log check every five seconds
+while visible. Updates pause during dialogs and map plotting. Record editors
+use the last loaded data and retain their existing revision checks.
 
 The evacuation map uses Leaflet and OpenStreetMap tiles, so it needs an
 internet connection.

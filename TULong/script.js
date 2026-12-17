@@ -104,20 +104,26 @@ async function synchronize(change) {
     error.status = response.status;
     throw error;
   }
+  applySnapshot(result);
+}
+function applySnapshot(result) {
+  dataVersion = result.version || "";
   dashboardCounts = result.summary || null;
   for (const key of Object.keys(modules)) {
     delete identities[key];
     if (modules[key].length > 3) modules[key][3] = [];
   }
   for (const [key,rows] of Object.entries(result.records)) {
+    if(key==="evacuees") rows.forEach(row=>row[6]=Number(row[6])?"Checked in":"Not checked in");
     identities[key] = rows.map(([id,revision])=>({id,revision}));
     modules[key][3] = rows.map(row=>row.slice(2).map(value=>value??""));
   }
   barangayOptions = result.barangays || [];
-  activity = result.activity.map(({section,action,saved_at})=>[
-    modules[section]?.[0] || section,action,
-    new Date(saved_at.replace(" ","T")+"Z").toLocaleString(),
-    "#179345"
+  activityEntries = result.activity;
+  activity = activityEntries.map(entry=>[
+    modules[entry.section]?.[0] || entry.section,
+    [entry.actor_username,entry.description||entry.action].filter(Boolean).join(" - "),
+    activityDate(entry).toLocaleString(),"#179345"
   ]);
 }
 const escapeText = value => String(value).replace(/[&<>"']/g, c =>
@@ -130,6 +136,10 @@ async function refreshAuthState() {
   authState = {csrfToken:result.csrfToken,user:result.authenticated?result.user:null};
 }
 function showLanding(message="") {
+  dataVersion="";
+  activityEntries=[];
+  activity=[];
+  refreshActivityTable=null;
   window.onhashchange = null;
   document.title = "T.U.L.O.N.G. | EMS Malabon";
   $("#portal-status").textContent = message;
@@ -140,6 +150,10 @@ document.querySelectorAll("[data-access]").forEach(button=>{
   button.onclick = ()=>renderAuth(button.dataset.access);
 });
 authScreen.onclose = ()=>{ if(!authScreen.open) authScreen.replaceChildren(); };
+const passwordIcon = '<svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+
+  '<path d="M2 12Q6 5 12 5T22 12Q18 19 12 19T2 12Z"/><circle cx="12" cy="12" r="3"/>'+
+  '<path class="eye-slash" d="M3 3L21 21"/></svg>';
+
 function renderAuth(mode,message="") {
   showLanding();
   const registering = mode==="register";
@@ -165,9 +179,9 @@ function renderAuth(mode,message="") {
         <input id="auth-password" name="password" type="password" autocomplete="${registering?"new-password":"current-password"}"
           ${registering?'minlength="12" maxlength="72"':""} required>
         <button class="auth-password-toggle" type="button" aria-controls="auth-password"
-          aria-label="Show password" aria-pressed="false">Show</button>
+          aria-label="Show password" aria-pressed="false">${passwordIcon}</button>
       </div></div>
-      ${registering?'<div><label for="auth-confirm-password">Confirm password</label><div class="auth-password"><input id="auth-confirm-password" name="confirmPassword" type="password" autocomplete="new-password" minlength="12" maxlength="72" required><button class="auth-password-toggle" type="button" aria-controls="auth-confirm-password" aria-label="Show password" aria-pressed="false">Show</button></div></div>':""}
+      ${registering?`<div><label for="auth-confirm-password">Confirm password</label><div class="auth-password"><input id="auth-confirm-password" name="confirmPassword" type="password" autocomplete="new-password" minlength="12" maxlength="72" required><button class="auth-password-toggle" type="button" aria-controls="auth-confirm-password" aria-label="Show password" aria-pressed="false">${passwordIcon}</button></div></div>`:""}
       ${!registering?'<label class="auth-remember"><input name="rememberMe" type="checkbox"> Remember me</label>':""}
       ${registering?'<small class="auth-hint">Username: 3-32 characters. Password: at least 12 characters, up to 72 bytes.</small>':""}
       <button class="red auth-submit" type="submit">${registering?"Create account":"Sign in"}</button>
@@ -190,7 +204,6 @@ function renderAuth(mode,message="") {
       const input = toggle.parentElement.querySelector("input");
       const visible = input.type === "password";
       input.type = visible ? "text" : "password";
-      toggle.textContent = visible ? "Hide" : "Show";
       toggle.setAttribute("aria-label",`${visible?"Hide":"Show"} password`);
       toggle.setAttribute("aria-pressed",String(visible));
     };
@@ -395,8 +408,8 @@ function roleDashboard() {
   const primary = profile.map ? mapPanel() : summary;
   const side = (profile.map ? summary : "")+alerts+history;
   return dashboardMetrics(profile)+'<div class="role-actions" role="group" aria-label="Quick actions">'+shortcuts+
-    '</div><div class="grid">'+primary+'<div class="stack">'+side+'</div></div>'+capacity(4)+
-    '<p class="note">Capacity alerts start at 80%. Refresh to see changes from other users.</p>';
+    '<button data-refresh>Refresh dashboard</button></div><div class="grid">'+primary+'<div class="stack">'+side+'</div></div>'+capacity(4)+
+    '<p class="note">Capacity alerts start at 80%. Checks for updates every 5 seconds while this page is active.</p>';
 }
 
 function cards(dashboard) {
@@ -611,10 +624,13 @@ function showFeed(urgent) {
 }
 $("#alerts").onclick = () => showFeed(true);
 page.addEventListener("click",event=>{
+  if(event.target.closest("[data-refresh]")) return location.reload();
+  if(event.target.closest("[data-print]")) return window.print();
   const medicalCard = event.target.closest("[data-medical-summary]");
   if(medicalCard) return showMedicalSummary(medicalCard);
   const button = event.target.closest("[data-feed]");
-  if(button) showFeed(button.dataset.feed==="alerts");
+  if(button?.dataset.feed==="activity") { location.hash="activity"; return; }
+  if(button) showFeed(true);
   const centerButton = event.target.closest("[data-center-map]");
   if(!centerButton || !activeMap) return;
   const index = centerButton.dataset.centerMap;
@@ -631,7 +647,31 @@ page.addEventListener("click",event=>{
   }
 });
 // Shared table and form logic. Changes are committed to MySQL before closing the form.
+const createLabels = {
+  centers:"Add center",evacuees:"Register evacuee",families:"Register family",
+  attendance:"Record attendance",missing:"Report missing person",operations:"Add operation",
+  teams:"Add team",vehicles:"Add vehicle",routes:"Add route",incidents:"Report incident",
+  supplies:"Add supply",medical:"Add medical case",transfers:"Start transfer"
+};
+function rowActions(key,row,index) {
+  if(key==="transfers" && /^(completed|cancelled)$/i.test(row[3])) return "Closed";
+  const label = key==="transfers" || (key==="vehicles" && authState.user.subtype==="Driver")
+    ? "Update status" : key==="centers" && authState.user.subtype==="Evacuation Center Personnel"
+    ? "Update capacity" : "Edit";
+  let buttons = '<button data-index="'+index+'">'+label+'</button>';
+  if(key==="evacuees" && canAddRecord("attendance")) {
+    buttons += '<button data-attend="'+index+'">'+(row[4]==="Checked in"?"Check out":"Check in")+'</button>';
+    if(row[4]==="Checked in" && canAddRecord("transfers") && modules.centers[3].length>1)
+      buttons += '<button data-transfer="'+index+'">Transfer</button>';
+  }
+  return buttons;
+}
 function records(key) {
+  if(key==="missing" && authState.user.subtype==="Evacuee") {
+    page.insertAdjacentHTML("beforeend",'<div class="panel toolbar"><p>Submit a missing-person report to your barangay. Reports are private and will not appear here.</p><button class="red" data-add>Submit report</button></div>');
+    page.querySelector("[data-add]").onclick=()=>edit(key);
+    return;
+  }
   const [, ,fields,data] = modules[key];
   const canWrite = canWriteModule(key);
   const canEditRows = canWrite && key!=="attendance" &&
@@ -643,7 +683,8 @@ function records(key) {
   section.innerHTML = `<div class="toolbar"><input type="search" placeholder="Search records" aria-label="Search records">
     ${["admins","barangays"].includes(current)&&canCreateAdmin()?'<button class="red" data-add-admin>+ Add Admin</button>':""}
     ${current==="users"&&canManageUsers()?'<button class="red" data-add-user>+ Add User</button>':""}
-    ${canAdd?`<button class="red" data-add>${key==="evacuees"?"+ Register evacuee":key==="missing"&&authState.user?.subtype==="Evacuee"?"+ Submit report":"+ Add record"}</button>`:""}</div>
+    ${key==="reports"?'<button data-print>Print report</button><button class="red" data-excel>Export to Excel</button>':""}
+    ${canAdd?`<button class="red" data-add>+ ${createLabels[key]||"Add record"}</button>`:""}</div>
     <div class="scroll"><table><thead><tr>${fields.map(f=>"<th>"+f+"</th>").join("")}${canEditRows?"<th>Actions</th>":""}</tr></thead>
     <tbody></tbody></table></div>`;
   page.append(section);
@@ -651,11 +692,18 @@ function records(key) {
   const body = section.querySelector("tbody");
   function refresh() {
     const term = search.value.trim().toLowerCase();
+    const matches = row=>row.join(" ").toLowerCase().includes(term);
+    if(key==="reports") {
+      const excel=section.querySelector("[data-excel]");
+      const rows=data.filter(matches);
+      excel.disabled=!rows.length;
+      excel.onclick=()=>exportReport(fields,rows);
+    }
     body.innerHTML = data.map((row,i)=>{
       if(key==="users" && (current==="admins") !== (row[2]==="Admin")) return "";
-      return row.join(" ").toLowerCase().includes(term)
+      return matches(row)
       ? `<tr>${row.map((v,i)=>`<td data-field="${escapeText(fields[i])}">${escapeText(v)}</td>`).join("")}
-        ${canEditRows?`<td>${key==="transfers" && /^(completed|cancelled)$/i.test(data[i][3])?"Closed":`<button data-index="${i}">Edit</button>`}</td>`:""}</tr>`:"";
+        ${canEditRows?`<td>${rowActions(key,row,i)}</td>`:""}</tr>`:"";
     }).join("") ||
       `<tr><td colspan="${fields.length+(canEditRows?1:0)}">No matching records.</td></tr>`;
   }
@@ -668,6 +716,8 @@ function records(key) {
   if(addUserButton) addUserButton.onclick = addUser;
   if(canEditRows) {
     body.onclick = e=>{
+      if(e.target.matches("[data-attend]")) edit("attendance",undefined,undefined,Number(e.target.dataset.attend));
+      if(e.target.matches("[data-transfer]")) edit("transfers",undefined,undefined,Number(e.target.dataset.transfer));
       if(e.target.matches("[data-index]")) edit(key,Number(e.target.dataset.index));
     };
   }
@@ -877,7 +927,8 @@ function registrationForm(index) {
   }
 }
 
-function edit(key,index,coordinates) {
+function edit(key,index,coordinates,personIndex) {
+  if(index===undefined && !canAddRecord(key)) return;
   if(!canWriteModule(key) || (key==="users" && index===undefined)) return;
   if(key==="evacuees") {
     if(index===undefined) location.hash="register/new";
@@ -886,12 +937,18 @@ function edit(key,index,coordinates) {
   }
   const [name,,fields,data] = modules[key];
   const values = [...(data[index] || [])];
+  if(key==="attendance") {
+    const now=new Date();
+    values[3]=new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,16).replace("T"," ");
+  }
+  if(key==="transfers" && index===undefined) values[3]="Pending";
   if(coordinates) [values[4],values[5]] = coordinates;
   form.innerHTML = `<h2>${name}</h2><p>Local MySQL · Use fictional information only.</p><p role="alert"></p>`+
     fields.map((f,i)=>{
       if(i===0 && ["attendance","transfers"].includes(key)) {
         if(index!==undefined) return '<label>Evacuee<input readonly value="'+escapeText(values[0])+'"></label>';
-        const choices=modules.evacuees[3].map(([person,age,,center],n)=>
+        const choices=modules.evacuees[3].map(([person,age,,center,state],n)=>
+          key==="transfers" && state!=="Checked in" ? "" :
           '<option value="'+identities.evacuees[n].id+'">'+escapeText(person)+' (#'+identities.evacuees[n].id+', age '+age+', '+escapeText(center)+')</option>');
         return '<label>Evacuee<select required data-person><option value="">Select registered evacuee</option>'+choices.join("")+'</select></label>';
       }
@@ -958,6 +1015,33 @@ function edit(key,index,coordinates) {
       return `<label>${f}<input ${readonly||subtypeReadonly?"readonly":""} ${coordinate?"":"required"} ${input} value="${escapeText(values[i]??"")}"></label>`;
     }).join("")+`<div class="flex"><button type="button">Cancel</button><button class="red push">Save</button></div>`;
   form.querySelector("button").onclick = ()=>dialog.close();
+  const personSelect = form.querySelector("[data-person]");
+  if(personSelect) {
+    const controls = form.querySelectorAll("input,select");
+    const choosePerson = ()=>{
+      const n = identities.evacuees.findIndex(item=>String(item.id)===personSelect.value);
+      const row = modules.evacuees[3][n];
+      controls[1].value = row?.[3] || "";
+      if(key==="attendance") controls[2].value = !row?"":row[4]==="Checked in"?"Check-out":"Check-in";
+      else {
+        controls[2].value="";
+        for(const option of controls[2].options) option.disabled=!!option.value && option.value===controls[1].value;
+      }
+      controls[1].disabled=!!row && (key==="transfers" || row[4]==="Checked in");
+    };
+    personSelect.onchange=choosePerson;
+    if(personIndex!==undefined) {
+      personSelect.value=String(identities.evacuees[personIndex].id);
+      choosePerson();
+    }
+    const needCenters = key==="transfers" && modules.centers[3].length<2;
+    if(needCenters || personSelect.options.length===1) {
+      const target=needCenters?"centers":"register";
+      form.querySelector("[role=alert]").innerHTML=(needCenters?"Two centers are needed. ":key==="transfers"?"Check in an evacuee first. ":"Register an evacuee first. ")+
+        '<a href="#'+target+'">'+moduleTitle(target)+'</a>';
+      form.querySelector(".red").disabled=true;
+    }
+  }
   const identity = identities[key][index];
   if(key==="users") {
     const roleField = form.querySelector("[data-user-role]");
@@ -1021,12 +1105,20 @@ function edit(key,index,coordinates) {
     if (!submit.isConnected || !dialog.open) return;
     dialog.close();
     render();
+    const saved = document.createElement("p");
+    saved.className="save-feedback";
+    saved.setAttribute("role","status");
+    saved.textContent = key==="missing" && authState.user.subtype==="Evacuee" ? "Missing-person report submitted to your barangay." :
+      key==="attendance" ? row[2]+" saved." : "Changes saved.";
+    page.append(saved);
+    setTimeout(()=>saved.remove(),4500);
   };
   dialog.showModal();
 }
 
 function render() {
   const creating = location.hash==="#register/new" && canAddRecord("evacuees");
+  refreshActivityTable=null;
   const id = creating ? "register" : location.hash.slice(1);
   current = Object.hasOwn(modules,id)?id:"dashboard";
   if(!canReadModule(current)) {
@@ -1059,9 +1151,7 @@ function render() {
   else if(current==="map") page.innerHTML += mapPanel();
   else if(current==="admins") records("users");
   else if(current==="activity") {
-    modules.activity[3] = activity.map(row=>row.slice(0,3));
-    page.innerHTML += '<p class="note">Latest 100 recorded changes</p>';
-    records(current);
+    activityLog();
   } else if(current==="reports") {
     page.innerHTML += cards(true)+cards(false);
     modules.reports[3] = modules.centers[3].map(([name,area,max,count])=>

@@ -262,6 +262,15 @@ CREATE TABLE IF NOT EXISTS `activity` (
     ON UPDATE CASCADE ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS activity_details (
+  activity_id INT UNSIGNED PRIMARY KEY,
+  actor_username VARCHAR(32) NOT NULL,
+  actor_role VARCHAR(100) NOT NULL,
+  actor_barangay VARCHAR(70) NULL,
+  description TEXT NOT NULL,
+  FOREIGN KEY (activity_id) REFERENCES activity(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Upgrade existing tables. Check each column and foreign key independently
 -- so interrupted imports can be resumed without dropping any records.
 

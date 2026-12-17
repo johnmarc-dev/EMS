@@ -26,6 +26,7 @@ if (!in_array($method, ['GET','POST'], true)) {
 }
 
 require __DIR__ . '/session.php';
+require_once __DIR__ . '/activity.php';
 startAppSession();
 $tables = require __DIR__ . '/fields.php';
 
@@ -504,6 +505,13 @@ function saveRecord(PDO $db, array $tables, array $request, array $actor): void 
         }
     }
 
+    $before = null;
+    if ($editing) {
+        // The scoped row was locked above and the module key was validated against fields.php.
+        $snapshot = $db->prepare("SELECT * FROM `$key` WHERE id=?");
+        $snapshot->execute([$request['id']]);
+        $before = $snapshot->fetch(PDO::FETCH_ASSOC);
+    }
     $personId = $editing ? existingPersonId($db,$key,$request['id']) : null;
     if ($key === 'attendance' && $editing) throw new InvalidRecord('Record a new attendance action instead.');
     if (in_array($key,['attendance','transfers'],true)) {
@@ -549,15 +557,14 @@ function saveRecord(PDO $db, array $tables, array $request, array $actor): void 
         $stmt->execute(array_values($values));
         $id = (int)$db->lastInsertId();
     }
-    $db->prepare('INSERT INTO activity (module_key,record_id,`action`) VALUES (?,?,?)')
-       ->execute([$key,$id,$editing?'Record updated':'Record added']);
+    logRecordChange($db,$actor,$key,$id,$values,$before);
     $db->commit();
 }
 
 function fetchRecords(PDO $db, array $actor): array {
     $queries = [
         'centers'=>['SELECT c.id,c.revision,c.center,b.name,c.capacity,c.occupants,c.latitude,c.longitude FROM centers c JOIN barangays b ON b.id=c.barangay_id','c.barangay_id'],
-        'evacuees'=>['SELECT e.id,e.revision,p.full_name,p.age,COALESCE(b.name,\'\'),c.center FROM evacuees e JOIN people p ON p.id=e.person_id LEFT JOIN barangays b ON b.id=p.barangay_id JOIN centers c ON c.id=e.center_id','c.barangay_id'],
+        'evacuees'=>['SELECT e.id,e.revision,p.full_name,p.age,COALESCE(b.name,\'\'),c.center,s.person_id IS NOT NULL FROM evacuees e LEFT JOIN active_stays s ON s.person_id=e.person_id JOIN people p ON p.id=e.person_id LEFT JOIN barangays b ON b.id=p.barangay_id JOIN centers c ON c.id=e.center_id','c.barangay_id'],
         'families'=>['SELECT f.id,f.revision,p.full_name,f.members,c.center FROM families f JOIN people p ON p.id=f.family_head_person_id JOIN centers c ON c.id=f.center_id','c.barangay_id'],
         'attendance'=>['SELECT a.id,a.revision,p.full_name,c.center,a.action,a.time FROM attendance a JOIN people p ON p.id=a.person_id JOIN centers c ON c.id=a.center_id','c.barangay_id'],
         'missing'=>['SELECT m.id,m.revision,p.full_name,p.age,COALESCE(b.name,\'\'),l.name,m.status FROM missing m JOIN people p ON p.id=m.person_id LEFT JOIN barangays b ON b.id=m.barangay_id JOIN locations l ON l.id=m.last_seen_location_id','m.barangay_id'],
@@ -671,14 +678,23 @@ try {
         }
         saveRecord($db,$tables,$request,$sessionUser);
     }
+    if ($method === 'GET' && isset($_GET['older'])) {
+        if ($sessionUser['role'] !== 'Super Admin') respond(403,['error'=>'Access denied.']);
+        respond(200,['activity'=>recentActivity($db,(int)$_GET['older'])]);
+    }
+    $stamp = $db->query('SELECT COUNT(*),MAX(id) FROM activity')->fetch(PDO::FETCH_NUM);
+    $version = hash('sha256',json_encode([$stamp,$sessionUser]));
+    if ($method === 'GET' && ($_GET['since'] ?? null) === $version) {
+        respond(200,['unchanged'=>true]);
+    }
     $barangays = $sessionUser['role'] === 'Super Admin'
         ? $db->query('SELECT name FROM barangays ORDER BY name')->fetchAll(PDO::FETCH_COLUMN)
         : ($sessionUser['barangay'] ? [$sessionUser['barangay']] : []);
-    $activity = $sessionUser['role'] === 'Super Admin'
-        ? $db->query('SELECT module_key AS section, `action`, saved_at FROM activity ORDER BY id DESC LIMIT 100')
-            ->fetchAll(PDO::FETCH_ASSOC)
-        : [];
+    $activity = $sessionUser['role'] === 'Super Admin' ? recentActivity($db) : [];
     respond(200, [
+        'version'=>$version,
+        'viewer'=>$sessionUser['username'],
+        'access'=>[$sessionUser['role'],$sessionUser['subtype'],$sessionUser['barangay']],
         'records'=>fetchRecords($db,$sessionUser),
         'summary'=>dashboardCounts($db,$sessionUser),
         'barangays'=>$barangays,

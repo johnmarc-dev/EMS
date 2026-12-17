@@ -34,6 +34,7 @@ if (!in_array($method, ['GET','POST'], true)) {
 }
 
 require __DIR__ . '/session.php';
+require_once __DIR__ . '/activity.php';
 startAppSession();
 
 function rememberCookieOptions(int $expires): array {
@@ -302,8 +303,7 @@ try {
         $userId = (int)$db->lastInsertId();
         $db->prepare('INSERT INTO accounts (user_id,username,password_hash) VALUES (?,?,?)')
            ->execute([$userId,$username,$hash]);
-        $db->prepare('INSERT INTO activity (module_key,record_id,`action`) VALUES (?,?,?)')
-           ->execute(['users',$userId,'Admin account created']);
+        recordActivity($db,$actor,'users',$userId,'Admin account created','Created Admin account #'.$userId);
         $db->commit();
         authRespond(201, [
             'account'=>[
@@ -378,8 +378,7 @@ try {
         $userId = (int)$db->lastInsertId();
         $db->prepare('INSERT INTO accounts (user_id,username,password_hash) VALUES (?,?,?)')
            ->execute([$userId,$username,hashNewPassword($password)]);
-        $db->prepare('INSERT INTO activity (module_key,record_id,`action`) VALUES (?,?,?)')
-           ->execute(['users',$userId,'User account created']);
+        recordActivity($db,$actor,'users',$userId,'User account created','Created User account #'.$userId);
         $db->commit();
         authRespond(201, [
             'account'=>[
@@ -429,6 +428,8 @@ try {
         $userId = (int)$db->lastInsertId();
         $db->prepare('INSERT INTO accounts (user_id,username,password_hash) VALUES (?,?,?)')
            ->execute([$userId,$username,$hash]);
+        recordActivity($db,['username'=>$username,'role'=>'User','subtype'=>'Public User'],
+            'users',$userId,'Self-registration','Registered public account #'.$userId);
         $db->commit();
         $user = establishSession([
             'user_id'=>$userId,
