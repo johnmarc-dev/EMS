@@ -57,8 +57,13 @@ The import fills missing-person barangays from linked people when available.
 Assign any remaining unassigned legacy operational records to their
 correct barangays in the database before relying on barangay views. Assign
 existing Admin accounts to barangays in Admin Accounts.
-Evacuee registrations count toward Total Evacuees. Center
-occupancy is entered separately. Attendance and transfers do not change it.
+Evacuee registrations count toward Total Evacuees. New check-ins add one occupant and check-outs remove one. Completed transfers
+move the registered evacuee and adjust both counts. Attendance is append-only.
+Reimport tulong.sql before upgrading. Existing counts remain as a manual baseline.
+For an occupied center, reconcile the physical roster before resuming operations:
+subtract already counted residents from the manual total before entering their
+initial check-ins. Historical entries are not replayed. Cancel old unlinked
+transfers and recreate them with the registered evacuee selector.
 Activity shows the last 100 saves. Refresh to see changes from another tab.
 
 The evacuation map uses Leaflet and OpenStreetMap tiles, so it needs an
@@ -69,7 +74,7 @@ Select a pin to see occupancy or move it. Show all resets the view.
 You can also enter latitude and longitude in Center Management.
 Map coordinates are optional; the map defaults to Malabon City.
 
-Local development only. Use fictional information. Alerts are illustrations.
+Local development only. Use fictional information. Capacity alerts use saved counts (80%, 95%, full).
 Keep this installation off public networks.
 
 

@@ -28,7 +28,7 @@ function moduleTitle(key) {
     : authState.user?.role==="Admin"
       ? {dashboard:"Barangay Dashboard",users:"Personnel Management",reports:"Barangay Reports"}
       : {};
-  return labels[key] || modules[key][0];
+  return key==="dashboard" ? dashboardProfile().title : labels[key] || modules[key][0];
 };
 const canAddRecord = key => {
   if(!canWriteModule(key) || key==="users") return false;
@@ -40,11 +40,15 @@ const canAddRecord = key => {
   );
 };
 let current = "dashboard";
-const alerts = [
-  ["Flood Emergency","Sample alert for Malabon","10:32","#d90011"],
-  ["Evacuation Center Near Full","Review shelter occupancy","09:45","#ed9200"],
-  ["Evacuation Route Updated","Review route records","09:20","#d90011"]
-];
+function capacityAlerts() {
+  return modules.centers[3].filter(([, ,limit,count])=>count>=limit*0.8)
+    .sort((a,b)=>b[3]/b[2]-a[3]/a[2])
+    .map(([center,,limit,count])=>{
+      const ratio=count/limit;
+      return [center, (ratio>=1?"Full":ratio>=0.95?"Critical":"Near capacity")+" ? "+count+" of "+limit,
+        Math.floor(ratio*100)+"%",ratio>=0.95?"#d90011":"#ed9200"];
+    });
+}
 let activity = [];
 const identities = {};
 let dashboardCounts = null;
@@ -273,6 +277,128 @@ $("nav").onclick = event => {
   if(button) { menu(false); location.hash = button.dataset.id; }
 };
 
+
+const roleDashboards = {
+  "Super Admin": {
+    title:"City Dashboard", metrics:["areas","centers","people","medical"],
+    links:["barangays","admins","users","reports","activity"], map:true
+  },
+  Admin: {
+    title:"Barangay Dashboard", metrics:["registered","people","free","incidents"],
+    links:["register","centers","users","reports","incidents"], map:true
+  },
+  "Registration Officer": {
+    title:"Registration Dashboard", metrics:["registered","families","attendance","free"],
+    links:["register","attendance","families","evacuees"],
+    summary:["Registrations by center","evacuees",3]
+  },
+  "Evacuation Center Personnel": {
+    title:"Center Operations", metrics:["people","free","operations","emptyStock"],
+    links:["centers","supplies","operations","capacity"],
+    summary:["Supply records by center","supplies",2]
+  },
+  "Rescue Team": {
+    title:"Rescue Dashboard", metrics:["incidents","openTransfers","teams","routes"],
+    links:["incidents","transfers","teams","routes","map"], map:true,
+    summary:["Incident reports by status","incidents",2]
+  },
+  Driver: {
+    title:"Driver Dashboard", metrics:["openTransfers","vehicles","routes","free"],
+    links:["transfers","vehicles","routes","map"], map:true,
+    summary:["Vehicles by status","vehicles",2]
+  },
+  "Medical Personnel": {
+    title:"Medical Dashboard", metrics:["medical","caseCenters","people","free"],
+    links:["medical","centers","map"],
+    summary:["Medical cases by priority","medical",2]
+  },
+  Evacuee: {
+    title:"Evacuee Dashboard", metrics:["free","available","centers","full"],
+    links:["map","centers","incidents","missing"], map:true
+  },
+  "Public User": {
+    title:"Find an evacuation center", metrics:["available","free","centers","capacity"],
+    links:["map","capacity","centers"], map:true
+  }
+};
+function dashboardProfile() {
+  const user = authState.user;
+  return roleDashboards[user.role==="User" ? user.subtype : user.role] || roleDashboards["Public User"];
+}
+
+function dashboardMetrics(profile) {
+  const rows = key => canReadModule(key) ? modules[key][3] || [] : [];
+  const centers = rows("centers");
+  const total = centers.reduce((sum,row)=>sum+Number(row[2]),0);
+  const people = centers.reduce((sum,row)=>sum+Number(row[3]),0);
+  const full = centers.filter(row=>Number(row[3])>=Number(row[2])).length;
+  const metrics = {
+    areas:["Barangays",barangayOptions.length,"barangays"],
+    centers:["Centers",centers.length,"centers"],
+    available:["Centers with space",centers.length-full,"capacity"],
+    capacity:["Total capacity",total,"capacity"],
+    people:["Current occupants",people,"capacity"],
+    free:["Available spaces",total-people,"capacity"],
+    full:["Full centers",full,"capacity"],
+    registered:["Registered evacuees",rows("evacuees").length,"evacuees"],
+    families:["Registered families",rows("families").length,"families"],
+    attendance:["Attendance entries",rows("attendance").length,"attendance"],
+    medical:["Medical cases",canCreateAdmin()?dashboardCounts?.medical??0:rows("medical").length,"medical"],
+    caseCenters:["Centers with cases",new Set(rows("medical").map(row=>row[1])).size,"medical"],
+    openTransfers:["Open transfers",rows("transfers").filter(row=>/^(pending|in transit)$/i.test(row[3])).length,"transfers"],
+    vehicles:["Vehicles",rows("vehicles").length,"vehicles"],
+    routes:["Routes",rows("routes").length,"routes"],
+    teams:["Rescue teams",rows("teams").length,"teams"],
+    incidents:["Incident reports",rows("incidents").length,"incidents"],
+    operations:["Operations",rows("operations").length,"operations"],
+    emptyStock:["Out of stock",rows("supplies").filter(row=>Number(row[1])===0).length,"supplies"]
+  };
+  return '<div class="cards role-cards">'+profile.metrics.map(key=>{
+    const [label,count,target] = metrics[key];
+    const link = canReadModule(target);
+    const content = '<span>'+label+'</span><strong>'+count.toLocaleString()+'</strong>';
+    if(key==="medical" && canCreateAdmin()) {
+      return '<button type="button" data-medical-summary aria-haspopup="dialog">'+content+
+        '<i aria-hidden="true">&nearr;</i></button>';
+    }
+    return link ? '<a href="#'+target+'">'+content+'<i aria-hidden="true">&nearr;</i></a>' :
+      '<div>'+content+'</div>';
+  }).join("")+'</div>';
+}
+
+function roleSummary([title,key,column]) {
+  if(!canReadModule(key)) return "";
+  const totals = new Map();
+  for(const row of modules[key][3]) {
+    const label = row[column] || "Unspecified";
+    totals.set(label,(totals.get(label)||0)+1);
+  }
+  const groups = [...totals].sort((a,b)=>b[1]-a[1]).slice(0,5);
+  const lines = groups.map(([label,count])=>
+    '<li><span>'+escapeText(label)+'</span><b>'+count+'</b></li>').join("");
+  return '<section class="panel role-summary"><h2>'+title+'</h2>'+
+    (lines?'<ul>'+lines+'</ul>':'<p class="empty">No records yet.</p>')+
+    '<a href="#'+key+'">View all records &rarr;</a></section>';
+}
+
+function roleDashboard() {
+  const profile = dashboardProfile();
+  const labels = {register:"Evacuee registration",centers:canWriteModule("centers")?"Manage centers":"View centers",
+    map:"Center map",capacity:"Center capacity",medical:"Medical cases",transfers:"Transfers",
+    attendance:"Check-in & check-out",supplies:"Supplies",missing:"Report a missing person",
+    users:canCreateAdmin()?"Users":"Personnel",barangays:"Barangays",admins:"Admins"};
+  const shortcuts = profile.links.filter(canReadModule).map(key=>
+    '<a href="#'+key+'">'+escapeText(labels[key]||moduleTitle(key))+'</a>').join("");
+  const summary = profile.summary ? roleSummary(profile.summary) : "";
+  const alerts = feed("Capacity alerts",capacityAlerts().slice(0,4),"red",true);
+  const history = canCreateAdmin()?feed("Recent activity",activity.slice(0,4),"black",true):"";
+  const primary = profile.map ? mapPanel() : summary;
+  const side = (profile.map ? summary : "")+alerts+history;
+  return dashboardMetrics(profile)+'<div class="role-actions" role="group" aria-label="Quick actions">'+shortcuts+
+    '</div><div class="grid">'+primary+'<div class="stack">'+side+'</div></div>'+capacity(4)+
+    '<p class="note">Capacity alerts start at 80%. Refresh to see changes from other users.</p>';
+}
+
 function cards(dashboard) {
   const centers = modules.centers[3];
   const total = centers.reduce((sum,r)=>sum+r[2],0);
@@ -421,20 +547,58 @@ function feed(title,items,style,compact=false) {
     : '<button class="more" data-feed="activity">View more activities →</button>';
   return `<div class="panel feed ${urgent?"urgent":"activity"}">
     <h3 class="${style}">${urgent?"⚠　":""}${title}${compact?heading:""}</h3>`+
-    (!items.length ? '<p class="empty">No saved activity yet.</p>' : items.map(([name,details,time,color])=>`<div class="row">
+    (!items.length ? (urgent?'<p class="empty">No capacity alerts.</p>':'<p class="empty">No saved activity yet.</p>') : items.map(([name,details,time,color])=>`<div class="row">
       <span class="dot" style="background:${color}">${urgent?"":({"#179345":"✓","#266cd8":"i","#ed9200":"♟"})[color]||"●"}</span>
       <div><b>${escapeText(name)}</b><small>${escapeText(details)}</small></div><time>${escapeText(time)}</time></div>`).join("")
     ) + (compact?footer:"")+"</div>";
 }
+function showMedicalSummary(card) {
+  if(!canCreateAdmin()) return;
+  form.onsubmit = null;
+  form.innerHTML = '<h2>Citywide medical cases</h2>'+
+    '<p class="medical-total" role="status"></p>'+
+    '<p>This total includes all recorded cases across all barangays, regardless of status. Individual case details are restricted to authorized barangay and medical staff.</p>'+
+    '<div class="flex"><button type="button">Close</button><button type="button" class="red push">Refresh total</button></div>';
+  const status = form.querySelector("[role=status]");
+  const [close,refresh] = form.querySelectorAll("button");
+  function display(count) {
+    status.textContent = count===0 ? "No medical cases recorded." :
+      count.toLocaleString()+(count===1?" recorded case":" recorded cases");
+  }
+  display(dashboardCounts?.medical ?? 0);
+  close.onclick = ()=>dialog.close();
+  refresh.onclick = async ()=>{
+    refresh.disabled = true;
+    status.textContent = "Refreshing total...";
+    try {
+      const response = await fetch("api.php",{cache:"no-store"});
+      if(!response.ok) throw new Error();
+      const count = (await response.json()).summary?.medical;
+      if(!Number.isSafeInteger(count) || count<0) throw new Error();
+      if(!card.isConnected || !status.isConnected || !canCreateAdmin()) return;
+      dashboardCounts = {...dashboardCounts,medical:count};
+      card.querySelector("strong").textContent = count.toLocaleString();
+      display(count);
+    } catch {
+      status.textContent = "Could not refresh the total. Try again or reload the page.";
+    } finally {
+      refresh.disabled = false;
+    }
+  };
+  dialog.showModal();
+}
+
 function showFeed(urgent) {
   form.onsubmit = null;
-  form.innerHTML = (urgent?feed("Sample emergency alerts",alerts,"red"):feed("Activity history",activity,"black"))+
+  form.innerHTML = (urgent?feed("Capacity alerts",capacityAlerts(),"red"):feed("Activity history",activity,"black"))+
     '<button type="button">Close</button>';
   form.querySelector("button").onclick = ()=>dialog.close();
   dialog.showModal();
 }
 $("#alerts").onclick = () => showFeed(true);
 page.addEventListener("click",event=>{
+  const medicalCard = event.target.closest("[data-medical-summary]");
+  if(medicalCard) return showMedicalSummary(medicalCard);
   const button = event.target.closest("[data-feed]");
   if(button) showFeed(button.dataset.feed==="alerts");
   const centerButton = event.target.closest("[data-center-map]");
@@ -454,7 +618,7 @@ page.addEventListener("click",event=>{
 function records(key) {
   const [, ,fields,data] = modules[key];
   const canWrite = canWriteModule(key);
-  const canEditRows = canWrite &&
+  const canEditRows = canWrite && key!=="attendance" &&
     !(["incidents","missing"].includes(key) && authState.user?.role==="User" &&
       (["Evacuee","Rescue Team"].includes(authState.user?.subtype)));
   const canAdd = canAddRecord(key);
@@ -463,7 +627,7 @@ function records(key) {
   section.innerHTML = `<div class="toolbar"><input type="search" placeholder="Search records" aria-label="Search records">
     ${["admins","barangays"].includes(current)&&canCreateAdmin()?'<button class="red" data-add-admin>+ Add Admin</button>':""}
     ${current==="users"&&canManageUsers()?'<button class="red" data-add-user>+ Add User</button>':""}
-    ${canAdd?`<button class="red" data-add>${key==="missing"&&authState.user?.subtype==="Evacuee"?"+ Submit report":"+ Add record"}</button>`:""}</div>
+    ${canAdd?`<button class="red" data-add>${key==="evacuees"?"+ Register evacuee":key==="missing"&&authState.user?.subtype==="Evacuee"?"+ Submit report":"+ Add record"}</button>`:""}</div>
     <div class="scroll"><table><thead><tr>${fields.map(f=>"<th>"+f+"</th>").join("")}${canEditRows?"<th>Actions</th>":""}</tr></thead>
     <tbody></tbody></table></div>`;
   page.append(section);
@@ -475,7 +639,7 @@ function records(key) {
       if(key==="users" && (current==="admins") !== (row[2]==="Admin")) return "";
       return row.join(" ").toLowerCase().includes(term)
       ? `<tr>${row.map((v,i)=>`<td data-field="${escapeText(fields[i])}">${escapeText(v)}</td>`).join("")}
-        ${canEditRows?`<td><button data-index="${i}">Edit</button></td>`:""}</tr>`:"";
+        ${canEditRows?`<td>${key==="transfers" && /^(completed|cancelled)$/i.test(data[i][3])?"Closed":`<button data-index="${i}">Edit</button>`}</td>`:""}</tr>`:"";
     }).join("") ||
       `<tr><td colspan="${fields.length+(canEditRows?1:0)}">No matching records.</td></tr>`;
   }
@@ -634,19 +798,98 @@ function addUser() {
   };
   dialog.showModal();
 }
+function registrationForm(index) {
+  const editing = index !== undefined;
+  const identity = identities.evacuees[index];
+  const [name="",age="",,selected=""] = modules.evacuees[3][index] || [];
+  const area = authState.user.barangay || "";
+  const centers = modules.centers[3].filter(([,barangay])=>barangay===area);
+  const options = centers.map(([center,,capacity,count])=>
+    '<option value="'+escapeText(center)+'" '+(selected===center?"selected":"")+'>'+
+      escapeText(center)+' ('+Math.max(0,capacity-count)+' spaces available)</option>').join("");
+  const notice = !area ? "Ask the Super Admin to assign your barangay." :
+    !centers.length ? (canAddRecord("centers")
+      ? 'No centers in this barangay. <a href="#centers">Add an evacuation center</a> first.'
+      : 'Ask your barangay administrator to add an evacuation center first.') : "";
+  const entry = document.createElement("form");
+  entry.className = "panel registration";
+  entry.innerHTML = `
+    <h2>${editing?"Edit evacuee":"Evacuee details"}</h2>
+    <p>All fields are required. Registration records a center assignment. Use <a href="#attendance">Check-in &amp; Check-out</a> to update occupancy.</p>
+    ${notice?'<p class="registration-notice">'+notice+'</p>':""}
+    <div class="registration-fields">
+      <label>Full name<input name="fullName" required maxlength="70" placeholder="First, middle and last name" value="${escapeText(name)}"></label>
+      <label>Age in years<input name="age" type="number" required min="0" max="120" step="1" placeholder="0 for infants" value="${escapeText(age)}"></label>
+      <label>Assigned barangay<input name="barangay" readonly value="${escapeText(area)}"></label>
+      <label>Evacuation center<select name="center" required ${notice?"disabled":""}><option value="">Select a center</option>${options}</select></label>
+    </div>
+    <p role="alert"></p>
+    <div class="registration-actions"><a href="#evacuees">View evacuees</a>
+      <button class="red" type="submit" ${notice?"disabled":""}>${editing?"Save changes":"Register evacuee"}</button>
+    </div>`;
+  if(editing) page.querySelector(".hero").nextElementSibling?.remove();
+  page.append(entry);
+  const fullName = entry.elements.fullName;
+  fullName.oninput = ()=>fullName.setCustomValidity("");
+  entry.onsubmit = async event=>{
+    event.preventDefault();
+    const submit = entry.querySelector("button");
+    if(submit.disabled) return;
+    if(!fullName.value.trim()) {
+      fullName.setCustomValidity("Enter the evacuee's full name.");
+      fullName.reportValidity();
+      return;
+    }
+    const row = [fullName.value.trim(),entry.elements.age.valueAsNumber,area,entry.elements.center.value];
+    submit.disabled = true;
+    const errorBox = entry.querySelector("[role=alert]");
+    errorBox.textContent = "";
+    try {
+      await synchronize({key:"evacuees",row,...identity});
+      if(entry.isConnected) {
+        if(editing) render();
+        else location.hash="evacuees";
+      }
+    } catch(error) {
+      errorBox.textContent = error instanceof TypeError ? "Could not confirm save. Check the list before retrying." : error.message;
+      submit.disabled = false;
+    }
+  };
+  if(editing) {
+    entry.querySelector("a[href='#evacuees']").onclick = event=>{event.preventDefault();render();};
+    fullName.focus();
+  }
+}
+
 function edit(key,index,coordinates) {
   if(!canWriteModule(key) || (key==="users" && index===undefined)) return;
+  if(key==="evacuees") {
+    if(index===undefined) location.hash="register/new";
+    else registrationForm(index);
+    return;
+  }
   const [name,,fields,data] = modules[key];
   const values = [...(data[index] || [])];
   if(coordinates) [values[4],values[5]] = coordinates;
   form.innerHTML = `<h2>${name}</h2><p>Local MySQL · Use fictional information only.</p><p role="alert"></p>`+
     fields.map((f,i)=>{
+      if(i===0 && ["attendance","transfers"].includes(key)) {
+        if(index!==undefined) return '<label>Evacuee<input readonly value="'+escapeText(values[0])+'"></label>';
+        const choices=modules.evacuees[3].map(([person,age,,center],n)=>
+          '<option value="'+identities.evacuees[n].id+'">'+escapeText(person)+' (#'+identities.evacuees[n].id+', age '+age+', '+escapeText(center)+')</option>');
+        return '<label>Evacuee<select required data-person><option value="">Select registered evacuee</option>'+choices.join("")+'</select></label>';
+      }
+      if((key==="attendance" && i===2) || (key==="transfers" && i===3)) {
+        const choices=key==="attendance"?["Check-in","Check-out"]:["Pending","In transit","Completed","Cancelled"];
+        return '<label>'+f+'<select required><option value="">Choose '+f+'</option>'+choices.map(option=>
+          '<option '+(values[i]===option?"selected":"")+'>'+option+'</option>').join("")+'</select></label>';
+      }
       const centerReference = key!=="centers" && ["Center","From","To"].includes(f);
       if(centerReference) {
         const selected = values[i]??"";
         const options = modules.centers[3].map(([center])=>
           `<option value="${escapeText(center)}" ${center===selected?"selected":""}>${escapeText(center)}</option>`).join("");
-        const fixed = key==="transfers" && !canAddRecord(key);
+        const fixed = key==="transfers" && index!==undefined;
         return `<label>${f}<select required ${fixed?"disabled":""}><option value="">Select a center</option>${options}</select></label>`;
       }
       if(key==="users" && ["Role","Status"].includes(f)) {
@@ -739,7 +982,8 @@ function edit(key,index,coordinates) {
     const submit = form.querySelector(".red");
     submit.disabled = true;
     try {
-      await synchronize({key,row,...identity});
+      const person=form.querySelector("[data-person]");
+      await synchronize({key,row,...identity,...(person?{evacueeId:Number(person.value)}:{})});
       if(key==="users") {
         const previousRole = authState.user?.role;
         await refreshAuthState();
@@ -760,13 +1004,14 @@ function edit(key,index,coordinates) {
     }
     if (!submit.isConnected || !dialog.open) return;
     dialog.close();
-    if(current==="register") location.hash="evacuees"; else render();
+    render();
   };
   dialog.showModal();
 }
 
 function render() {
-  const id = location.hash.slice(1);
+  const creating = location.hash==="#register/new" && canAddRecord("evacuees");
+  const id = creating ? "register" : location.hash.slice(1);
   current = Object.hasOwn(modules,id)?id:"dashboard";
   if(!canReadModule(current)) {
     current = "dashboard";
@@ -790,12 +1035,10 @@ function render() {
   }).join("");
   document.title = title+" | T.U.L.O.N.G.";
   page.innerHTML = `<div class="hero">
-    <div class="tag">${current==="dashboard"?"COMMAND CENTER":category}</div>
+    <div class="tag">${current==="dashboard"?escapeText(canCreateAdmin()?"Citywide":authState.user.barangay||"Center information"):category}</div>
     <h1>${title}</h1></div>`;
   if(current==="dashboard") {
-    page.innerHTML += cards(authState.user?.subtype!=="Public User")+'<div class="grid">'+mapPanel()+'<div class="stack">'+
-      feed("Sample Alerts",alerts,"red",true)+(canCreateAdmin()?feed("Recent Activity",activity.slice(0,4),"black",true):"")+
-      "</div></div>"+capacity(4)+'<p class="note">Alerts are examples. Map markers appear when center coordinates are saved.</p>';
+    page.innerHTML += roleDashboard();
   } else if(current==="capacity") page.innerHTML += cards(false)+capacity();
   else if(current==="map") page.innerHTML += mapPanel();
   else if(current==="admins") records("users");
@@ -818,9 +1061,8 @@ function render() {
     });
     records(current);
   } else if(current==="register") {
-    page.innerHTML += '<div class="panel toolbar"><button class="red">Register evacuee</button><a href="#evacuees">View evacuees</a></div>';
-    $(".toolbar button").onclick = ()=>edit("evacuees");
-    edit("evacuees");
+    if(creating) registrationForm();
+    else records("evacuees");
   } else {
     if(current==="centers") page.innerHTML += cards(false);
     if(canCreateAdmin() && current!=="users") {

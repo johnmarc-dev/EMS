@@ -154,7 +154,7 @@ function validateRow(string $key, mixed $row, array $tables): array {
     }
 
     $integerRules = [
-        'age' => [0, 1000000],
+        'age' => [0, $key === 'evacuees' ? 120 : 1000000],
         'capacity' => [1, 1000000],
         'occupants' => [0, 1000000],
         'members' => [1, 1000000],
@@ -428,7 +428,7 @@ function saveRecord(PDO $db, array $tables, array $request, array $actor): void 
         $query = $key === 'users'
             ? 'SELECT revision,role,status,subtype,barangay_id FROM ' . $scope['from'] .
                 ' WHERE ' . $scope['id'] . '=?' . $scope['condition'] . ' FOR UPDATE'
-            : 'SELECT revision FROM ' . $scope['from'] . ' WHERE ' . $scope['id'] .
+            : 'SELECT ' . explode('.', $scope['id'])[0] . '.revision FROM ' . $scope['from'] . ' WHERE ' . $scope['id'] .
                 '=?' . $scope['condition'] . ' FOR UPDATE';
         $lock = $db->prepare($query);
         $lock->execute(array_merge([$request['id']],$scope['values']));
@@ -505,11 +505,32 @@ function saveRecord(PDO $db, array $tables, array $request, array $actor): void 
     }
 
     $personId = $editing ? existingPersonId($db,$key,$request['id']) : null;
-    $hasPerson = in_array($key,['evacuees','families','attendance','missing','transfers'],true);
+    if ($key === 'attendance' && $editing) throw new InvalidRecord('Record a new attendance action instead.');
+    if (in_array($key,['attendance','transfers'],true)) {
+        if ($editing) {
+            $stmt = $db->prepare('SELECT status,from_center_id,to_center_id FROM transfers WHERE id=?');
+            $stmt->execute([$request['id']]);
+            $prior = $stmt->fetch(PDO::FETCH_ASSOC);
+            if (in_array(strtolower($prior['status']),['completed','cancelled'],true) ||
+                centerId($db,$row[1],$actor) !== (int)$prior['from_center_id'] ||
+                centerId($db,$row[2],$actor) !== (int)$prior['to_center_id']) {
+                throw new InvalidRecord('Only open transfer statuses can be changed.');
+            }
+        } else {
+            $stmt = $db->prepare('SELECT e.person_id FROM evacuees e JOIN centers c ON c.id=e.center_id
+                WHERE e.id=? AND c.barangay_id=? FOR UPDATE');
+            $stmt->execute([$request['evacueeId'] ?? 0,actorBarangayId($actor)]);
+            $personId = (int)$stmt->fetchColumn();
+            if (!$personId) throw new InvalidRecord('Select a registered evacuee in your barangay.');
+        }
+    }
+    $hasPerson = in_array($key,['evacuees','families','missing'],true);
     if ($hasPerson) {
         $personId = savePerson($db,$key,$row,$personId,$actor);
     }
     $values = storageValues($db,$key,$row,$personId,$actor);
+    require_once __DIR__ . '/occupancy.php';
+    updateOccupancy($db,$key,$values,$request['id'] ?? null);
     $columns = array_keys($values);
     if ($editing) {
         $set = implode(',',array_map(static function (string $field): string {

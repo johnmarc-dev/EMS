@@ -548,3 +548,59 @@ body.auth-pending #sidebar,body.auth-pending main,body.auth-pending #shade {disp
   .logout {font-size:12px;padding:7px 5px}
 }
 .auth-switch summary {cursor:pointer;color:#a00008;font-weight:bold;text-decoration:underline}
+
+.registration {max-width:900px;margin:20px auto;padding:clamp(16px,3vw,32px)}
+.registration h2 {margin:0;font-size:22px}
+.registration p {line-height:1.55;color:#495264;margin:10px 0 20px}
+.registration a {color:#93020b;text-decoration:underline;font-weight:600}
+.registration .registration-notice {background:#fff3de;padding:12px;border-radius:8px;color:#714303}
+.registration-fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.registration-fields label {font-weight:600;min-width:0}
+.registration-fields input,.registration-fields select {display:block;margin-top:7px;background:white;font-weight:400;min-height:46px}
+.registration-fields input[readonly],.registration-fields select:disabled {background:#eef0f5;color:#454d5d}
+.registration-actions {display:flex;align-items:center;justify-content:space-between;gap:16px;border-top:1px solid #ddd;margin-top:24px;padding-top:20px}
+.registration-actions button {padding:13px 22px;border-radius:8px}
+.registration-actions button:disabled {opacity:.55;cursor:not-allowed}
+.registration [role=alert] {color:#a20008}
+.registration [role=alert]:empty {display:none}
+@media(max-width:680px){
+  .registration-fields {grid-template-columns:minmax(0,1fr);gap:14px}
+  .registration-actions {flex-direction:column-reverse}
+  .registration-actions button {width:100%}
+}
+
+/* Role dashboards */
+.role-cards > * {
+  display:flex;flex-direction:column;justify-content:space-between;position:relative;
+  padding:18px;gap:12px;background:white;color:#202232;border:1px solid #dadce4;
+  border-radius:14px;box-shadow:0 3px 8px #1923410a;text-decoration:none;min-width:0
+}
+.role-cards span {font-weight:600;font-size:14px;line-height:1.35;padding-right:20px;overflow-wrap:anywhere}
+.role-cards strong {font-size:clamp(26px,2.3vw,36px);line-height:1.1;font-variant-numeric:tabular-nums}
+.role-cards i {position:absolute;right:14px;top:14px;font:20px Arial;color:#9e0614}
+.role-cards > :first-child {background:linear-gradient(115deg,#930412,#c20c21);color:white;border-color:#a40917}
+.role-cards > :first-child i {color:white}
+.role-cards a:hover,.role-cards a:focus-visible {box-shadow:0 0 0 2px #b50519}
+.role-actions {display:flex;flex-wrap:wrap;gap:9px;margin:0 0 var(--gap)}
+.role-actions a,.role-summary a {display:inline-flex;align-items:center;justify-content:center;
+  min-height:44px;border-radius:9px;color:#8c0311;font-weight:bold;text-decoration:none}
+.role-actions a {background:white;border:1px solid #d9dae2;padding:9px 16px;text-align:center}
+.role-actions a:hover,.role-actions a:focus-visible {background:#ffebee;border-color:#a40917}
+.role-summary {padding:20px;min-width:0}
+.role-summary h2 {margin:0 0 12px;font-size:18px}
+.role-summary ul {padding:0;margin:0;list-style:none}
+.role-summary li {display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:12px 0;border-top:1px solid #e4e5eb;overflow-wrap:anywhere}
+.role-summary b {background:#f6e8ea;color:#860513;padding:5px 10px;border-radius:8px}
+.role-summary a:hover {text-decoration:underline}
+@media(max-width:650px){
+  .role-cards > * {padding:13px;gap:8px}
+  .role-cards span {font-size:13px;padding-right:15px}
+  .role-cards i {right:9px;top:10px;font-size:17px}
+  .role-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .role-actions a {padding:8px;font-size:13px}
+}
+
+.role-cards button[data-medical-summary] {text-align:left;align-items:stretch}
+.role-cards button[data-medical-summary]:is(:hover,:focus-visible) {box-shadow:0 0 0 2px #b50519}
+.medical-total {font-size:20px;font-weight:bold;color:#930412}
