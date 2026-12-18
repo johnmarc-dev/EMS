@@ -26,9 +26,8 @@ Accounts use three roles. Super Admin has system-wide oversight, manages all
 accounts and creates barangay-scoped Admin accounts. The single Super_Admin
 account is created on first use and cannot be demoted or disabled. Admins manage
 operational records and User accounts only within their assigned barangay.
-Super Admin can view citywide operational records (medical counts only),
-manage accounts, and review saved changes in the Activity Log. Only barangay
-Admins and authorized personnel can change operations. Barangay Management lists
+Super Admin can create and update citywide operational records, including medical
+cases, and review saved changes in the Activity Log. Barangay Management lists
 coverage and active admins. Add an Admin with a new barangay name to create it.
 Admin Accounts and User Management separate the account lists. Reports show
 current capacity and occupancy citywide or within the Admin's barangay.
@@ -39,8 +38,7 @@ incidents and transfers); Driver (vehicles, routes and transfers); Medical
 Personnel (medical assistance); Evacuee (centers, incident and missing-person
 reporting); or Public User (center information only). Evacuees can submit
 missing-person reports but cannot view them. Medical case details are available to
-Medical Personnel and assigned-barangay Admins; Super Admin sees only the
-aggregate medical case count. Users without an assigned barangay can only
+Super Admin citywide and to Admins and Medical Personnel in their barangay. Users without an assigned barangay can only
 access public center information.
 Center Personnel can change capacity and occupancy but not center identity.
 Drivers can update vehicle status; Drivers and Rescue Teams can update transfer

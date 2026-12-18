@@ -111,7 +111,7 @@ async function pollUpdates() {
     if(user!==authState.user || version!==dataVersion || !canRefresh() || current!==screen) return;
     if(response.status===401 || (result.viewer && (result.viewer!==user.username || JSON.stringify(result.access)!==JSON.stringify([user.role,user.subtype,user.barangay])))) return location.reload();
     if(!response.ok) throw new Error();
-    $(".green").textContent="Updated "+new Date().toLocaleTimeString();
+    $(".green").textContent="System online";
     if(result.unchanged) return;
     const oldCenters=JSON.stringify(modules.centers[3]);
     const mapView=activeMap && {center:activeMap.getCenter(),zoom:activeMap.getZoom(),

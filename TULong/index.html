@@ -6,14 +6,15 @@
   <title>T.U.L.O.N.G. | EMS Malabon</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
     integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=20261218c">
   <link rel="stylesheet" href="landing.css">
   <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
     integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script defer src="malabon.js?v=20261218c"></script>
   <script defer src="modules.js"></script>
   <script defer src="excel.js"></script>
-  <script defer src="live.js"></script>
-  <script defer src="script.js"></script>
+  <script defer src="live.js?v=20261218c"></script>
+  <script defer src="script.js?v=20261218c"></script>
 </head>
 <body class="auth-pending">
   <div id="landing" role="main">
@@ -55,18 +56,19 @@
   <div id="shade"></div>
   <aside id="sidebar">
     <div class="brand">
-      <div class="brand-mark" aria-hidden="true">T</div>
+      <img class="crest" src="crest.svg" alt="">
       <div><b>T.U.L.O.N.G</b><small>EMS Malabon</small></div>
       <button class="menu" id="close" aria-label="Close navigation">×</button>
     </div>
     <nav aria-label="Main navigation"></nav>
+    <a class="rail-map" href="#map"><svg class="ui-icon" aria-hidden="true"><use href="icons.svg#incidents"></use></svg><span>Emergency map<small>View evacuation centers</small></span></a>
   </aside>
   <main>
     <header>
       <button id="toggle" class="menu" aria-label="Open navigation" aria-expanded="false" aria-controls="sidebar">☰</button>
-      <i class="sprite location" aria-hidden="true">⌖</i><b>Malabon, NCR</b><span class="wide">│　Emergency Operations</span>
-      <span class="push green">Local MySQL</span>
-      <button id="alerts" class="sprite" aria-label="View capacity alerts">!</button><a id="account-link" class="wide account" href="#dashboard"><i class="sprite" aria-hidden="true">♙</i><span class="account-identity"><span id="account-name">Account</span><small id="account-role">User</small></span>　⌄</a>
+      <i class="sprite location" aria-hidden="true"><svg class="ui-icon" aria-hidden="true"><use href="icons.svg#pin"></use></svg></i><b>Malabon, NCR</b><span class="wide">│　Emergency Operations</span>
+      <span class="push green">Connecting</span>
+      <button id="alerts" class="sprite" aria-label="View capacity alerts"><svg class="ui-icon" aria-hidden="true"><use href="icons.svg#bell"></use></svg><span id="alert-count" hidden></span></button><a id="account-link" class="wide account" href="#dashboard"><i class="sprite" aria-hidden="true"><svg class="ui-icon" aria-hidden="true"><use href="icons.svg#person"></use></svg></i><span class="account-identity"><span id="account-name">Account</span><small id="account-role">User</small></span>　⌄</a>
       <button id="logout" class="logout" type="button">Sign out</button>
     </header>
     <section id="page"></section>

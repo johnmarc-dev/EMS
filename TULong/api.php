@@ -41,10 +41,7 @@ function readableModulesForActor(array $actor): array {
         'centers','evacuees','families','attendance','missing','operations',
         'teams','vehicles','routes','incidents','supplies','medical','transfers'
     ];
-    if ($actor['role'] === 'Super Admin') {
-        return array_merge(array_diff($operationalModules, ['medical']), ['users']);
-    }
-    if ($actor['role'] === 'Admin') {
+    if (in_array($actor['role'], ['Super Admin','Admin'], true)) {
         return array_merge($operationalModules, ['users']);
     }
     if ($actor['role'] !== 'User') {
@@ -63,14 +60,8 @@ function readableModulesForActor(array $actor): array {
 }
 
 function writableModulesForActor(array $actor): array {
-    if ($actor['role'] === 'Super Admin') {
-        return ['users'];
-    }
-    if ($actor['role'] === 'Admin') {
-        return [
-            'centers','evacuees','families','attendance','missing','operations',
-            'teams','vehicles','routes','incidents','supplies','medical','transfers','users'
-        ];
+    if ($actor['role'] !== 'User') {
+        return readableModulesForActor($actor);
     }
     $modulesBySubtype = [
         'Registration Officer'=>['evacuees','families','attendance'],
@@ -525,9 +516,10 @@ function saveRecord(PDO $db, array $tables, array $request, array $actor): void 
                 throw new InvalidRecord('Only open transfer statuses can be changed.');
             }
         } else {
-            $stmt = $db->prepare('SELECT e.person_id FROM evacuees e JOIN centers c ON c.id=e.center_id
-                WHERE e.id=? AND c.barangay_id=? FOR UPDATE');
-            $stmt->execute([$request['evacueeId'] ?? 0,actorBarangayId($actor)]);
+            $scope = recordScope('evacuees', $actor);
+            $stmt = $db->prepare('SELECT e.person_id FROM ' . $scope['from'] .
+                ' WHERE e.id=?' . $scope['condition'] . ' FOR UPDATE');
+            $stmt->execute(array_merge([$request['evacueeId'] ?? 0], $scope['values']));
             $personId = (int)$stmt->fetchColumn();
             if (!$personId) throw new InvalidRecord('Select a registered evacuee in your barangay.');
         }

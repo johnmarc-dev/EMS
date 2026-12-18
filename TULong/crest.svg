@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="white">
+<defs>
+ <path id="leaf" d="M9 51Q2 47 2 37Q9 42 9 51M9 51Q9 42 16 38Q16 46 9 51"/>
+ <g id="branch"><path d="M35 10C-4 27 0 85 58 95" stroke="white" stroke-width="1.5" fill="none"/>
+ <use href="#leaf" transform="rotate(-58 50 50)"/>
+ <use href="#leaf" transform="rotate(-44 50 50)"/>
+ <use href="#leaf" transform="rotate(-30 50 50)"/>
+ <use href="#leaf" transform="rotate(-16 50 50)"/>
+ <use href="#leaf" transform="rotate(-2 50 50)"/>
+ <use href="#leaf" transform="rotate(12 50 50)"/>
+ <use href="#leaf" transform="rotate(26 50 50)"/>
+ <use href="#leaf" transform="rotate(40 50 50)"/>
+ <use href="#leaf" transform="rotate(54 50 50)"/>
+ <use href="#leaf" transform="rotate(68 50 50)"/>
+ <use href="#leaf" transform="rotate(82 50 50)"/></g>
+</defs>
+<use href="#branch"/><use href="#branch" transform="translate(100) scale(-1 1)"/>
+<path d="M50 2l2 6h6l-5 4 2 6-5-4-5 4 2-6-5-4h6zM21 39l29-17 29 17H21zm7-2h44L50 26z" fill-rule="evenodd"/>
+<path d="M24 41h52v3H24zM26 46h5v24h-5zm10 0h5v24h-5zm23 0h5v24h-5zm10 0h5v24h-5zM25 72h50v3H25zm4 5h42v2H29z"/>
+<circle cx="50" cy="33" r="3"/><circle cx="50" cy="52" r="3"/><path d="M44 70l3-14h6l3 14z"/>
+</svg>
