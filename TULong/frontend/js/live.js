@@ -84,7 +84,7 @@ function activityLog() {
     more.disabled=true;
     try {
       const oldest=[...entries.keys()].reduce((a,b)=>Math.min(a,b));
-      const response=await fetch("api.php?older="+oldest,{cache:"no-store"});
+      const response=await fetch("backend/api.php?older="+oldest,{cache:"no-store"});
       if(!response.ok) throw new Error();
       const result=await response.json();
       if(panel.isConnected) merge(result.activity);
@@ -98,7 +98,7 @@ function activityLog() {
 
 function canRefresh() {
   return !document.hidden && document.body.classList.contains("authenticated") &&
-    !dialog.open && !authScreen.open && !$("#plot-center")?.value &&
+    !dialog.open && !$("#profile").open && !authScreen.open && !$("#plot-center")?.value &&
     ["dashboard","map","activity","capacity","reports"].includes(current);
 }
 async function pollUpdates() {
@@ -106,7 +106,7 @@ async function pollUpdates() {
   polling=true;
   const version=dataVersion,screen=current,user=authState.user;
   try {
-    const response=await fetch("api.php?since="+encodeURIComponent(version),{cache:"no-store",signal:AbortSignal.timeout(15000)});
+    const response=await fetch("backend/api.php?since="+encodeURIComponent(version),{cache:"no-store",signal:AbortSignal.timeout(15000)});
     const result=await response.json();
     if(user!==authState.user || version!==dataVersion || !canRefresh() || current!==screen) return;
     if(response.status===401 || (result.viewer && (result.viewer!==user.username || JSON.stringify(result.access)!==JSON.stringify([user.role,user.subtype,user.barangay])))) return location.reload();

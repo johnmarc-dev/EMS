@@ -1,0 +1,199 @@
+﻿#landing {display:none}
+.auth-pending #landing {
+  display:flex;flex-direction:column;min-height:100svh;
+  color:#10111c;font-family:"Segoe UI",Arial,sans-serif;
+  background:linear-gradient(135deg,transparent 95%,#d00610 95% 96%,#850009 96%),#eceef4;
+}
+.portal-wrap {width:min(88%,1320px);margin-inline:auto}
+.portal-bar {
+  background:linear-gradient(115deg,#800008 2%,#c8000b 2% 3%,transparent 3%),
+    linear-gradient(130deg,transparent 91%,#930008 91% 93%,transparent 93%),
+    linear-gradient(125deg,#14151b 55%,#22232c 55%,#13141a);
+  color:white;box-shadow:0 3px 16px #10132424;z-index:1
+}
+.portal-bar .portal-wrap,.portal-brand,.portal-actions,.portal-location,.portal-hero,.portal-features>div {
+  display:flex;align-items:center
+}
+.portal-bar .portal-wrap {min-height:92px;justify-content:space-between}
+.portal-brand {gap:13px;font-size:22px;font-weight:750;letter-spacing:.04em}
+.portal-brand img {height:auto}
+.portal-brand small {display:block;color:#e1e4ec;font-size:14px;font-weight:400;letter-spacing:.06em}
+.portal-actions {gap:14px}
+.portal-actions button {
+  display:flex;align-items:center;justify-content:center;gap:26px;
+  padding:0 28px;min-height:52px;font-size:16px;font-weight:650;
+  border:1px solid #bbc0cb;background:white;border-radius:9px;
+  box-shadow:0 2px 5px #1113240a
+}
+.portal-actions button:hover {border-color:#c4000c;color:#b00009}
+.portal-bar button {min-height:42px;padding:0 24px;background:transparent;border-color:#ffffff50;font-size:15px}
+.portal-bar button:hover {color:white;background:#ffffff18;border-color:white}
+.portal-actions .portal-primary {background:linear-gradient(112deg,#e00912,#b30009);color:white;border-color:transparent;box-shadow:0 6px 16px #a8000c24}
+.portal-actions .portal-primary:hover {background:#a7000b;color:white}
+.portal-primary span {font-size:24px;line-height:1}
+.portal-hero {
+  flex:1;position:relative;isolation:isolate;overflow:hidden;
+  padding:clamp(54px,8vh,110px) 0 clamp(76px,11vh,150px);
+  background:linear-gradient(120deg,#fff8 34%,transparent 34% 66%,#fff5 66% 70%,transparent 70%),
+    linear-gradient(140deg,#f6f7fa,#e0e3eb)
+}
+.portal-hero:before {
+  content:"";position:absolute;inset:0;z-index:-2;
+  background:url(../assets/civic.png) left 42vw bottom 42% / max(90vw,980px) auto no-repeat;
+  mix-blend-mode:multiply;opacity:.83;
+  mask-image:linear-gradient(90deg,transparent 42%,black 69%)
+}
+.portal-hero:after {
+  content:"";position:absolute;inset:0;z-index:-1;
+  background:linear-gradient(135deg,transparent 83%,#ce000c 83% 84%,#970007 84% 86%,#660006 86%),
+    linear-gradient(0deg,#eceef4 3%,transparent 37%)
+}
+.portal-copy {position:relative;width:fit-content}
+.portal-location {gap:9px;color:#b5000c;font-size:13px;font-weight:750;text-transform:uppercase;letter-spacing:.12em}
+.portal-location svg {width:19px}
+.portal-location:after {content:"";width:84px;height:2px;background:linear-gradient(90deg,#c80010,transparent)}
+.portal-copy h1 {font-size:clamp(52px,5.55vw,86px);line-height:1.01;letter-spacing:-.055em;margin:20px 0;font-weight:780}
+.portal-copy h1 span {color:#c5000b}
+.portal-copy p {max-width:440px;font-size:clamp(17px,1.35vw,20px);line-height:1.55;color:#505665;margin:0 0 30px}
+.portal-features {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:-44px;z-index:1}
+.portal-features>div {
+  background:linear-gradient(125deg,#fff4f4,#ffe4e7);border:1px solid #e4bfc3;border-radius:14px;
+  padding:clamp(20px,2vw,32px);gap:22px;box-shadow:0 4px 10px #1113241a
+}
+.portal-features>div:nth-child(2) {background:linear-gradient(120deg,white,#eff0f6);border-color:#ced0d9}
+.portal-features svg {
+  width:46px;padding:10px;border-radius:50%;flex:none;stroke:white;stroke-width:1.8;fill:none;
+  background:linear-gradient(145deg,#a50009,#e00a12);box-shadow:0 0 0 7px #ef001320,0 4px 12px #af021655;
+  stroke-linejoin:round;stroke-linecap:round
+}
+.portal-features h2 {font-size:18px;margin:0 0 5px;letter-spacing:-.025em}
+.portal-features p {font-size:14px;line-height:1.45;margin:0;color:#585e6d}
+#portal-status {margin:24px auto 32px;width:88%;min-height:18px;text-align:center;color:#8c0007}
+#auth-screen {padding:0;border-radius:20px;background:white;box-shadow:0 16px 60px #05061944}
+#auth-screen::backdrop {background:#090d1bb0;backdrop-filter:blur(5px)}
+.auth-close {position:absolute;right:12px;top:10px;font-size:26px;line-height:1}
+body:has(#auth-screen[open]) {overflow:hidden}
+@media(max-width:1050px){
+  .portal-features>div {align-items:flex-start;flex-direction:column}
+  .portal-actions button {padding-inline:18px;gap:14px}
+}
+@media(min-width:801px) and (max-width:1150px){
+  .portal-copy p {max-width:38vw}
+  .portal-hero:before {background-position:left 39vw bottom 42%;background-size:106vw auto}
+}
+@media(max-width:800px){
+  .portal-hero {padding:38px 0 clamp(180px,40vw,280px)}
+  .portal-hero:before {background-position:center bottom 24px;background-size:auto clamp(165px,40vw,270px);mask-image:none;opacity:.66}
+  .portal-hero:after {background:linear-gradient(133deg,transparent 87%,#cf0711 87% 89%,#850008 89%),linear-gradient(0deg,#eceef4 4%,transparent 18%)}
+  .portal-copy {width:100%;text-align:center}
+  .portal-copy p {margin:0 auto 24px}
+  .portal-location,.portal-copy .portal-actions {justify-content:center}
+  .portal-location:after {display:none}
+  .portal-copy h1 {font-size:clamp(40px,11vw,62px)}
+  .portal-features {grid-template-columns:1fr;gap:10px}
+  .portal-features>div {align-items:center;flex-direction:row}
+  .portal-wrap {width:90%}
+  .portal-bar .portal-wrap {min-height:70px}
+  .portal-brand {font-size:15px;gap:6px}
+  .portal-brand small {font-size:11px}
+  .portal-brand img {width:38px}
+  .portal-actions {gap:8px}
+  .portal-actions button {padding-inline:12px;font-size:14px;min-height:46px}
+  .portal-bar button {padding-inline:10px;min-height:38px;font-size:13px}
+  .portal-bar button:first-child {border:0;padding-inline:5px}
+  .portal-copy p {font-size:16px}
+}
+
+@media(max-width:360px) {
+  .portal-brand img {width:30px}
+  .portal-brand {font-size:13px}
+  .portal-bar .portal-actions {gap:4px}
+  .portal-copy h1 {font-size:36px}
+  .portal-actions button {gap:6px;padding-inline:9px}
+}
+
+/* Account dialogs */
+#auth-screen {
+  width:min(800px,95vw);max-height:94dvh;max-width:96vw;
+  font:15px "Segoe UI",Arial,sans-serif;color:#11131e;border:0
+}
+#auth-screen:has(.auth-register) {width:min(940px,95vw)}
+.auth-card {display:grid;grid-template-columns:36% minmax(0,1fr);background:linear-gradient(130deg,#eef0f6,white 65%)}
+.auth-art {
+  position:relative;isolation:isolate;overflow:hidden;color:white;padding:38px 9% 170px;
+  background:linear-gradient(115deg,#880008 19px,#d50710 19px 32px,transparent 32px),
+    linear-gradient(135deg,#111219 42%,#1b1c25 42%,#353946)
+}
+.auth-art:before,.auth-art:after {content:"";position:absolute;inset:0;z-index:-1}
+.auth-art:before {
+  background:url(../assets/civic.png) 51% bottom / auto 47% no-repeat;
+  mix-blend-mode:screen;opacity:.6;mask-image:linear-gradient(transparent 55%,black 88%)
+}
+.auth-art:after {background:linear-gradient(135deg,transparent 80%,#d1000d 80% 82%,#940009 82% 86%,#630008 86%)}
+.auth-brand {font-size:clamp(17px,2vw,23px);gap:10px;letter-spacing:.02em}
+.auth-brand small {color:#e6e7ee;font-size:14px}
+.auth-brand img {width:clamp(50px,6vw,68px)}
+.auth-caption {font-weight:700;letter-spacing:-.04em;font-size:clamp(25px,3vw,34px);line-height:1.08;margin-top:44px}
+.auth-caption:before {content:"";display:block;width:46px;height:4px;background:#ed0a17;margin-bottom:16px}
+.auth-content {align-self:center;padding:38px 36px 30px;min-width:0}
+.auth-content .portal-location {font-size:11px;gap:6px}
+.auth-content .portal-location svg {width:16px;height:18px}
+#auth-title {margin:10px 0 0;font-size:34px;letter-spacing:-1.3px}
+.auth-description {margin:7px 0 22px}
+#auth-form {display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+#auth-form.auth-register {grid-template-columns:repeat(2,minmax(0,1fr))}
+.auth-hint,.auth-submit {grid-column:1/-1}
+.auth-card input {min-width:0;font-weight:400;accent-color:#bc000b}
+.auth-card input:not([type=checkbox]) {min-height:46px;border:1px solid #c5c8d3;border-radius:9px;background:white}
+.auth-card input:focus-visible {outline:2px solid #b5000c;outline-offset:1px}
+.auth-submit {
+  display:flex;justify-content:center;align-items:center;gap:12px;min-height:48px;
+  font-weight:650;background:linear-gradient(110deg,#df0812,#ac0008);box-shadow:0 5px 14px #ac000824
+}
+.auth-submit span {font-size:21px;line-height:1}
+.auth-submit:hover {background:#990008}
+.auth-hint,.auth-switch {font-size:14px}
+.auth-switch {margin-top:14px}
+.auth-switch button,.auth-switch summary {text-decoration:none}
+.auth-switch button:hover,.auth-switch summary:hover {text-decoration:underline}
+.auth-error:not(:empty) {background:#ffe9eb;border-left:3px solid #c5000c;border-radius:5px;padding:10px}
+.auth-close {z-index:1;width:32px;height:32px;padding:0;border-radius:50%;background:#ebedf2;color:#332f3a}
+.auth-close:hover {color:#b5000c;background:#ffe0e4}
+@media(max-width:760px),(max-height:475px) {
+  .auth-card {grid-template-columns:minmax(0,1fr)}
+  .auth-art {padding:12px 24px;background:linear-gradient(125deg,#15161d 66%,#272832 66%)}
+  .auth-art:before {display:none}
+  .auth-caption {display:none}
+  .auth-brand {font-size:16px}
+  .auth-brand img {width:42px}
+  .auth-brand small {font-size:12px;margin:0}
+  .auth-close {top:16px;background:#15161d;color:white}
+  #auth-screen {width:min(480px,95vw)}
+  #auth-screen:has(.auth-register) {width:min(620px,95vw)}
+  .auth-content {padding:24px}
+  #auth-title {font-size:28px}
+}
+@media(max-width:500px) {
+  #auth-form.auth-register {grid-template-columns:minmax(0,1fr)}
+  .auth-content {padding:20px}
+  .auth-card input {font-size:16px}
+  #auth-form {gap:10px}
+  .auth-description {margin-bottom:12px}
+}
+@media(max-height:650px) {
+  .auth-description {display:none}
+  .auth-caption {margin-top:20px}
+  .auth-content {padding:14px 20px}
+  #auth-title {font-size:23px;margin:0 0 12px}
+  #auth-form {gap:9px}
+  .auth-card input:not([type=checkbox]) {margin-top:3px;padding-block:8px;min-height:38px}
+  .auth-switch {margin-top:5px}
+  .auth-hint {margin:0;line-height:1.25}
+  .auth-submit {padding:9px}
+}
+@media(max-height:420px) and (min-width:501px) {
+  #auth-form.auth-login {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #auth-screen {width:min(620px,95vw)}
+  .auth-content {padding-block:10px}
+  .auth-close {top:3px}
+}

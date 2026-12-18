@@ -1,16 +1,27 @@
 ﻿T.U.L.O.N.G. for XAMPP
 
+Project layout
+  TULong/index.html       Application entry point
+  TULong/frontend/css     Stylesheets
+  TULong/frontend/js      Browser scripts and map boundary
+  TULong/frontend/assets  Images, icons and credits
+  TULong/backend          PHP endpoints, session handling and private config
+  database/tulong.sql     Database setup and upgrades, outside htdocs
+
+When upgrading a flat installation, move its private config.php into backend/
+before starting the new version. Keep the same application URL.
+
 1. Copy the entire TULong folder to C:\xampp\htdocs\TULong.
    Keep tulong.sql outside htdocs. Do not put it in mysql\data.
 2. Start Apache and MySQL in the XAMPP Control Panel.
 3. Back up your existing database if applicable. Open http://localhost/phpmyadmin/
-   and import tulong.sql. This single file creates a fresh database or upgrades
+   and import database/tulong.sql. This single file creates a fresh database or upgrades
    an existing normalized (3NF) installation. It adds missing tables, barangay
    assignments and user subtypes without dropping existing tables or records.
-4. Copy config.example.php to config.php. Defaults are 127.0.0.1, port 3306,
+4. Copy backend/config.example.php to backend/config.php. Defaults are 127.0.0.1, port 3306,
    database tulong, user root and an empty password. Adjust to your local MySQL
    credentials. Before the first app visit, set the private
-   bootstrap_super_admin_password value in config.php. The first request creates
+   bootstrap_super_admin_password value in backend/config.php. The first request creates
    the active Super_Admin account with that password; remove the setting after
    setup. Never commit config.php.
 5. Open http://localhost/TULong/ through Apache. If Apache uses a different
@@ -85,3 +96,10 @@ Keep this installation off public networks.
 
 Password recovery
 Password resets are disabled pending email verification support.
+
+Profile settings are available from the header avatar. Import the updated tulong.sql
+for the profile_photos and profile_photo_chunks tables before using this version. Password changes revoke
+other sessions and remembered logins. Usernames and assigned roles are read-only here.
+
+New uploads retain the original file, including embedded metadata, for the signed-in owner.
+Older photos show the cropped thumbnail until the original is uploaded again.

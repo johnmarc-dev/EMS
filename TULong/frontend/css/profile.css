@@ -1,0 +1,71 @@
+#account-link {padding:4px;text-align:left;min-width:0}
+#account-link i,.photo-preview {overflow:hidden;border-radius:50%}
+#account-link img,.photo-preview img {width:100%;height:100%;object-fit:cover}
+.account-identity {max-width:16vw}
+.account-identity>* {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#profile {width:min(480px,94vw);padding:0;background:#fff;font:15px "Segoe UI",sans-serif}
+.profile-bar {display:flex;align-items:center;gap:16px}
+.profile-bar {justify-content:space-between;padding:14px 22px;color:white;background:linear-gradient(125deg,#14151b 73%,#aa0009 73% 76%,#24252e 76%)}
+.profile-bar h2 {margin:0;font-size:22px}
+.profile-bar button {padding:2px 10px;font-size:26px}
+#profile form {display:block;padding:22px}
+#profile [hidden] {display:none}
+.photo-tools {position:relative;width:136px;margin:6px auto 16px}
+.photo-preview {
+  width:100%;aspect-ratio:1;padding:0;display:grid;place-items:center;
+  background:#fce2e4;color:#b9000b;box-shadow:0 0 0 4px white,0 0 0 6px #e7bdc1
+}
+.photo-preview img {pointer-events:none}
+.photo-preview svg {width:54px;height:54px}
+.photo-preview:has(img) {cursor:zoom-in}
+.dragging .photo-preview,.photo-preview:focus-visible {outline:3px dashed #be000a;outline-offset:5px}
+#choose-photo,#remove-photo {
+  position:absolute;right:3%;border:2px solid white;border-radius:50%;padding:0;
+  display:grid;place-items:center;box-shadow:0 2px 7px #15162040;color:white
+}
+#choose-photo {bottom:3%;width:40px;height:40px;background:#bc0009}
+#remove-photo {top:3%;width:30px;height:30px;background:#262730;font:22px/1 Arial}
+#choose-photo:hover,#remove-photo:hover {background:#88000a}
+#photo-help {text-align:center;line-height:1.5}
+#profile #logout {border-top:1px solid #ddd;border-radius:0;width:100%;padding:17px;color:#a00008;font-weight:650}
+#profile #logout:hover {background:#fff0f1}
+#profile #logout-error {margin:0;text-align:center;color:#a00008}
+#profile p {font-size:14px;color:#505465;overflow-wrap:anywhere}
+#profile .profile-meta {text-align:center;margin:18px 0;padding:10px;background:#f3f4f7;border-radius:8px}
+#profile .red {width:100%;font-weight:600;min-height:44px}
+#profile details {border-top:1px solid #ddd}
+#profile summary {cursor:pointer;color:#980008;font-weight:600;padding:18px 22px}
+#profile details form {padding-top:0}
+#profile [role=status]:empty {display:none}
+#profile [role=status] {margin-bottom:0;font-weight:600}
+@media(max-width:800px){
+  #account-link .account-identity {display:none}
+  #account-link {margin:0;flex:none}
+  #profile input {font-size:16px}
+}
+@media(max-width:480px){
+  header .green {display:none}
+  header #alerts {margin-left:auto}
+  #profile form {padding:16px}
+}
+@media(max-width:360px){header b {font-size:11px}}
+
+body:has(#photo-viewer[open]) {overflow:hidden}
+#photo-viewer {
+  position:fixed;inset:0;margin:auto;padding:0;
+  width:94vw;height:80dvh;max-width:none;max-height:none;
+  border:0;background:transparent;color:white;overflow:visible
+}
+#photo-viewer::backdrop {background:rgba(4,5,10,.92)}
+#photo-viewer .viewer-close {
+  position:fixed;top:14px;right:14px;z-index:1;width:44px;height:44px;
+  background:#22232a;border:1px solid #ffffff66;border-radius:50%;font:28px/1 Arial;padding:0
+}
+.viewer-scroll {display:flex;width:100%;height:100%;overflow:auto;overscroll-behavior:contain}
+.viewer-image {display:block;flex:none;margin:auto;padding:0;border-radius:0;cursor:zoom-in}
+.viewer-image[hidden],#photo-viewer p:empty {display:none}
+.viewer-image img {display:block;max-width:94vw;max-height:80dvh;width:auto;height:auto}
+.viewer-image.zoomed {cursor:zoom-out}
+.viewer-image.zoomed img {max-width:none;max-height:none}
+#photo-viewer p {position:absolute;inset:50% 0 auto;transform:translateY(-50%);margin:0 auto;text-align:center;max-width:min(90vw,420px);font-size:14px}
+#photo-viewer:has(.viewer-image:not([hidden])) p {top:calc(100% + 5px);transform:none;max-height:calc(10dvh - 6px);overflow:auto}

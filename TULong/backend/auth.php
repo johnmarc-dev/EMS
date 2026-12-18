@@ -35,6 +35,7 @@ if (!in_array($method, ['GET','POST'], true)) {
 
 require __DIR__ . '/session.php';
 require_once __DIR__ . '/activity.php';
+require_once __DIR__ . '/profile.php';
 startAppSession();
 
 function rememberCookieOptions(int $expires): array {
@@ -160,9 +161,9 @@ function ensureBootstrapSuperAdmin(PDO $db, array $config): void {
                ->execute([$userId,$passwordHash]);
         } else {
             $db->prepare(
-                "UPDATE users SET name='Super_Admin',role='Super Admin',subtype='Administrator',
+                "UPDATE users SET role='Super Admin',subtype='Administrator',
                     barangay_id=NULL,status='Active',revision=revision+1
-                 WHERE id=? AND (name<>'Super_Admin' OR role<>'Super Admin' OR subtype<>'Administrator'
+                 WHERE id=? AND (role<>'Super Admin' OR subtype<>'Administrator'
                     OR barangay_id IS NOT NULL OR status<>'Active')"
             )
                ->execute([(int)$account['user_id']]);
@@ -231,9 +232,14 @@ try {
         if ($user === null) {
             $user = restoreRememberedSession($db);
         }
+        if (isset($_GET['original'])) {
+            if (!$user) authRespond(401, ['error'=>'Sign in again.']);
+            serveOriginal($db, (int)$_SESSION['user_id']);
+        }
         authRespond(200, [
             'authenticated'=>$user !== null,
             'user'=>$user ? [
+                'photo'=>profilePhoto($db,(int)$_SESSION['user_id']),
                 'name'=>$user['name'],
                 'username'=>$user['username'],
                 'role'=>$user['role'],
@@ -244,15 +250,24 @@ try {
         ]);
     }
 
-    if (strtolower(trim(explode(';', $_SERVER['CONTENT_TYPE'] ?? '')[0])) !== 'application/json') {
+    $contentType = strtolower(trim(explode(';', $_SERVER['CONTENT_TYPE'] ?? '')[0]));
+    if ($contentType === 'multipart/form-data' && ($_POST['action'] ?? '') === 'updateProfile') {
+        if (!validCsrfHeader()) authRespond(403, ['error'=>'Refresh the page and try again.']);
+        updateProfile($db, $_POST);
+    }
+    if ($contentType !== 'application/json') {
         authRespond(415, ['error'=>'JSON required.']);
     }
     if (!validCsrfHeader()) {
         authRespond(403, ['error'=>'Refresh the page and try again.']);
     }
-    $request = json_decode(file_get_contents('php://input', false, null, 0, 8193), true);
+    $request = json_decode(file_get_contents('php://input', false, null, 0, 196609), true);
     if (!is_array($request) || !is_string($request['action'] ?? null)) {
         throw new AuthInputError('Invalid request.');
+    }
+
+    if (in_array($request['action'],['updateProfile','changePassword'],true)) {
+        updateProfile($db,$request);
     }
 
     if ($request['action'] === 'logout') {
@@ -497,6 +512,7 @@ try {
             'user'=>[
                 'name'=>$user['name'],
                 'username'=>$username,
+                'photo'=>profilePhoto($db,(int)$_SESSION['user_id']),
                 'role'=>$user['role'],
                 'subtype'=>$user['subtype'],
                 'barangay'=>$user['barangay']

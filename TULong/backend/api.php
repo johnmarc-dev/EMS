@@ -449,9 +449,9 @@ function saveRecord(PDO $db, array $tables, array $request, array $actor): void 
             throw new InvalidRecord('Super_Admin is the only Super Admin account.');
         }
         if ($accountUsername === 'Super_Admin' &&
-            ($row[0] !== 'Super_Admin' || $row[2] !== 'Super Admin' ||
+            ($row[2] !== 'Super Admin' ||
              $row[3] !== 'Administrator' || $row[4] !== '' || $row[5] !== 'Active')) {
-            throw new InvalidRecord('The Super_Admin account must remain active with its fixed name and role.');
+            throw new InvalidRecord('The Super_Admin account must remain active with its fixed username and role.');
         }
         if (hash_equals($accountUsername, $actor['username']) && $row[5] !== 'Active') {
             throw new InvalidRecord('You cannot deactivate your own account while signed in.');

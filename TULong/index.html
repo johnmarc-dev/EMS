@@ -6,22 +6,24 @@
   <title>T.U.L.O.N.G. | EMS Malabon</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
     integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="style.css?v=20261218c">
-  <link rel="stylesheet" href="landing.css">
+  <link rel="stylesheet" href="frontend/css/style.css?v=20261218d">
+  <link rel="stylesheet" href="frontend/css/landing.css?v=20261218e">
   <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
     integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script defer src="malabon.js?v=20261218c"></script>
-  <script defer src="modules.js"></script>
-  <script defer src="excel.js"></script>
-  <script defer src="live.js?v=20261218c"></script>
-  <script defer src="script.js?v=20261218c"></script>
+  <script defer src="frontend/js/malabon.js?v=20261218c"></script>
+  <script defer src="frontend/js/modules.js"></script>
+  <script defer src="frontend/js/excel.js"></script>
+  <script defer src="frontend/js/live.js?v=20261218f"></script>
+  <link rel="stylesheet" href="frontend/css/profile.css?v=20261218k">
+  <script defer src="frontend/js/profile.js?v=20261218i"></script>
+  <script defer src="frontend/js/script.js?v=20261218h"></script>
 </head>
 <body class="auth-pending">
   <div id="landing" role="main">
     <div class="portal-bar">
       <div class="portal-wrap">
         <div class="portal-brand">
-          <svg viewBox="0 0 48 52" aria-hidden="true"><path d="M24 2 45 10v14q0 16-21 26Q3 40 3 24V10Z" fill="#ce0712" stroke="white" stroke-width="2"/><path d="M10 24 24 12l14 12M14 23v11h20V23M24 21v10m-5-5h10" fill="none" stroke="white" stroke-width="3"/></svg>
+          <img src="frontend/assets/crest.svg" width="62" height="62" alt="">
           <div>T.U.L.O.N.G.<small>EMS Malabon</small></div>
         </div>
         <div class="portal-actions">
@@ -30,17 +32,18 @@
         </div>
       </div>
     </div>
-    <div class="portal-wrap portal-hero">
-      <div class="portal-copy">
-        <div class="portal-location"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 23S3 13 3 10a9 9 0 1 1 18 0c0 4-9 13-9 13Z" fill="currentColor"/><circle cx="12" cy="10" r="3.5" fill="white"/></svg>Malabon City, NCR</div>
-        <h1>Evacuation<br>Management<br><span>System</span></h1>
-        <p>Find evacuation centers in Malabon, check available space, and explore the city map.</p>
-        <div class="portal-actions">
-          <button class="portal-primary" data-access="login">Log in <span aria-hidden="true">→</span></button>
-          <button data-access="register">Create an account</button>
+    <div class="portal-hero">
+      <div class="portal-wrap">
+        <div class="portal-copy">
+          <div class="portal-location"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 23S3 13 3 10a9 9 0 1 1 18 0c0 4-9 13-9 13Z" fill="currentColor"/><circle cx="12" cy="10" r="3.5" fill="white"/></svg>Malabon City, NCR</div>
+          <h1>Evacuation<br>Management<br><span>System</span></h1>
+          <p>Log in to find evacuation centers in Malabon and check how many spaces are available.</p>
+          <div class="portal-actions">
+            <button class="portal-primary" data-access="login">Log in <span aria-hidden="true">→</span></button>
+            <button data-access="register">Create an account</button>
+          </div>
         </div>
       </div>
-      <img src="city.svg" class="portal-city" alt="" width="740" height="560">
     </div>
     <div class="portal-wrap portal-features">
       <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 11 10-8 10 8M5 9v12h14V9M9 21v-7h6v7"/></svg>
@@ -48,7 +51,7 @@
       <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 17v-5h3v5zM11 17V8h3v9zM17 17V3h3v14z"/></svg>
         <div><h2>Center capacity</h2><p>See occupancy and remaining slots.</p></div></div>
       <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15M15 6v15"/></svg>
-        <div><h2>Interactive map</h2><p>Locate centers and explore nearby areas.</p></div></div>
+        <div><h2>Interactive map</h2><p>See where each center is located.</p></div></div>
     </div>
     <p id="portal-status" role="status"></p>
   </div>
@@ -56,23 +59,23 @@
   <div id="shade"></div>
   <aside id="sidebar">
     <div class="brand">
-      <img class="crest" src="crest.svg" alt="">
+      <img class="crest" src="frontend/assets/crest.svg" alt="">
       <div><b>T.U.L.O.N.G</b><small>EMS Malabon</small></div>
       <button class="menu" id="close" aria-label="Close navigation">×</button>
     </div>
     <nav aria-label="Main navigation"></nav>
-    <a class="rail-map" href="#map"><svg class="ui-icon" aria-hidden="true"><use href="icons.svg#incidents"></use></svg><span>Emergency map<small>View evacuation centers</small></span></a>
+    <a class="rail-map" href="#map"><svg class="ui-icon" aria-hidden="true"><use href="frontend/assets/icons.svg#incidents"></use></svg><span>Emergency map<small>View evacuation centers</small></span></a>
   </aside>
   <main>
     <header>
       <button id="toggle" class="menu" aria-label="Open navigation" aria-expanded="false" aria-controls="sidebar">☰</button>
-      <i class="sprite location" aria-hidden="true"><svg class="ui-icon" aria-hidden="true"><use href="icons.svg#pin"></use></svg></i><b>Malabon, NCR</b><span class="wide">│　Emergency Operations</span>
+      <i class="sprite location" aria-hidden="true"><svg class="ui-icon" aria-hidden="true"><use href="frontend/assets/icons.svg#pin"></use></svg></i><b>Malabon, NCR</b><span class="wide">│　Emergency Operations</span>
       <span class="push green">Connecting</span>
-      <button id="alerts" class="sprite" aria-label="View capacity alerts"><svg class="ui-icon" aria-hidden="true"><use href="icons.svg#bell"></use></svg><span id="alert-count" hidden></span></button><a id="account-link" class="wide account" href="#dashboard"><i class="sprite" aria-hidden="true"><svg class="ui-icon" aria-hidden="true"><use href="icons.svg#person"></use></svg></i><span class="account-identity"><span id="account-name">Account</span><small id="account-role">User</small></span>　⌄</a>
-      <button id="logout" class="logout" type="button">Sign out</button>
+      <button id="alerts" class="sprite" aria-label="View capacity alerts"><svg class="ui-icon" aria-hidden="true"><use href="frontend/assets/icons.svg#bell"></use></svg><span id="alert-count" hidden></span></button><button id="account-link" class="account" aria-label="My profile" aria-haspopup="dialog" title="My profile"><i class="sprite" aria-hidden="true"><svg class="ui-icon" aria-hidden="true"><use href="frontend/assets/icons.svg#person"></use></svg></i><span class="account-identity"><span id="account-name">Account</span><small id="account-role">User</small></span></button>
     </header>
     <section id="page"></section>
   </main>
+  <dialog id="profile" aria-labelledby="profile-title"></dialog>
   <dialog><form id="editor"></form></dialog>
 </body>
 </html>

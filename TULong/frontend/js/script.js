@@ -6,7 +6,7 @@ const form = $("#editor");
 const authScreen = $("#auth-screen");
 let authState = {csrfToken:"",user:null};
 
-const uiIcon = id => `<svg class="ui-icon" aria-hidden="true"><use href="icons.svg#${id}"></use></svg>`;
+const uiIcon = id => `<svg class="ui-icon" aria-hidden="true"><use href="frontend/assets/icons.svg#${id}"></use></svg>`;
 const groups = {
   OVERVIEW:["dashboard"],
   "EVACUATION CENTERS":["centers","capacity","map"],
@@ -95,7 +95,7 @@ const canWriteModule = key => {
     (role === "User" && (userWritableModules[authState.user?.subtype] || []).includes(key));
 };
 async function synchronize(change) {
-  const response = await fetch("api.php", change ? {
+  const response = await fetch("backend/api.php", change ? {
     method:"POST",
     headers:{"Content-Type":"application/json","X-CSRF-Token":authState.csrfToken},
     body:JSON.stringify(change)
@@ -136,12 +136,13 @@ const escapeText = value => String(value).replace(/[&<>"']/g, c =>
   ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
 
 async function refreshAuthState() {
-  const response = await fetch("auth.php", {headers:{Accept:"application/json"}});
+  const response = await fetch("backend/auth.php", {headers:{Accept:"application/json"}});
   const result = await response.json();
   if(!response.ok) throw new Error(result.error||"Could not check the sign-in status.");
   authState = {csrfToken:result.csrfToken,user:result.authenticated?result.user:null};
 }
 function showLanding(message="") {
+  $("#profile").close();
   dataVersion="";
   activityEntries=[];
   activity=[];
@@ -166,13 +167,15 @@ function renderAuth(mode,message="") {
   authScreen.innerHTML = `<div class="auth-card">
     <button type="button" class="auth-close" aria-label="Close window">&times;</button>
     <div class="auth-art">
-    <div class="auth-brand"><span class="brand-mark" aria-hidden="true">T</span>
-      <div><b>T.U.L.O.N.G.</b><small>EMS Malabon</small></div></div>
-    <img src="city.svg" alt="">
+      <div class="auth-brand"><img src="frontend/assets/crest.svg" alt="">
+        <div><b>T.U.L.O.N.G.</b><small>EMS Malabon</small></div>
+      </div>
+      <div class="auth-caption">Evacuation<br>Management<br>System</div>
     </div>
     <div class="auth-content">
+    <div class="portal-location">${uiIcon("pin")} Malabon City, NCR</div>
     <h1 id="auth-title">${registering?"Create your account":"Welcome back"}</h1>
-    <p class="auth-description">${registering?"Register to access the local EMS workspace.":"Sign in to continue to the EMS workspace."}</p>
+    <p class="auth-description">${registering?"Create a public account to view centers and available space.":"Log in to access your dashboard."}</p>
     <p class="auth-error" role="alert">${escapeText(message)}</p>
     <form id="auth-form" class="${registering?"auth-register":"auth-login"}">
       ${registering?'<label>Full name<input name="name" type="text" maxlength="70" autocomplete="name" required></label>':""}
@@ -189,12 +192,12 @@ function renderAuth(mode,message="") {
       </div></div>
       ${registering?`<div><label for="auth-confirm-password">Confirm password</label><div class="auth-password"><input id="auth-confirm-password" name="confirmPassword" type="password" autocomplete="new-password" minlength="12" maxlength="72" required><button class="auth-password-toggle" type="button" aria-controls="auth-confirm-password" aria-label="Show password" aria-pressed="false">${passwordIcon}</button></div></div>`:""}
       ${!registering?'<label class="auth-remember"><input name="rememberMe" type="checkbox"> Remember me</label>':""}
-      ${registering?'<small class="auth-hint">Username: 3-32 characters. Password: at least 12 characters, up to 72 bytes.</small>':""}
-      <button class="red auth-submit" type="submit">${registering?"Create account":"Sign in"}</button>
+      ${registering?'<small class="auth-hint">Use 3 to 32 characters for your username. Your password needs at least 12 characters and can be up to 72 bytes.</small>':""}
+      <button class="red auth-submit" type="submit">${registering?"Create account":"Log in"} <span aria-hidden="true">&rarr;</span></button>
     </form>
     ${!registering?'<details class="auth-switch"><summary>Forgot password?</summary><p>Email recovery is not available yet. Password resets are temporarily disabled.</p></details>':""}
     <p class="auth-switch">${registering?"Already have an account?":"New to T.U.L.O.N.G.?"}
-      <button type="button" data-auth-mode="${registering?"login":"register"}">${registering?"Sign in":"Create an account"}</button>
+      <button type="button" data-auth-mode="${registering?"login":"register"}">${registering?"Log in":"Create an account"}</button>
     </p>
     </div>
   </div>`;
@@ -244,7 +247,7 @@ function renderAuth(mode,message="") {
     const submit = event.currentTarget.querySelector(".auth-submit");
     submit.disabled = true;
     try {
-      const response = await fetch("auth.php",{
+      const response = await fetch("backend/auth.php",{
         method:"POST",
         headers:{"Content-Type":"application/json","X-CSRF-Token":authState.csrfToken},
         body:JSON.stringify(payload)
@@ -262,22 +265,15 @@ function renderAuth(mode,message="") {
   };
 }
 async function signOut() {
-  const button = $("#logout");
-  button.disabled = true;
-  try {
-    const response = await fetch("auth.php",{
-      method:"POST",
-      headers:{"Content-Type":"application/json","X-CSRF-Token":authState.csrfToken},
-      body:JSON.stringify({action:"logout"})
-    });
-    const result = await response.json();
-    if(!response.ok) throw new Error(result.error||"Could not sign out.");
-    await refreshAuthState();
-    showLanding("You have signed out.");
-  } catch(error) {
-    button.disabled = false;
-    $(".green").textContent = error.message;
-  }
+  const response = await fetch("backend/auth.php",{
+    method:"POST",
+    headers:{"Content-Type":"application/json","X-CSRF-Token":authState.csrfToken},
+    body:JSON.stringify({action:"logout"})
+  });
+  const result = await response.json();
+  if(!response.ok) throw new Error(result.error||"Could not sign out.");
+  await refreshAuthState();
+  showLanding("You have signed out.");
 }
 
 function menu(open) {
@@ -488,7 +484,7 @@ function mapPanel(compact=false) {
         <a class="map-edit" href="#centers">${canEditCenters?"Manage centers and coordinates":"View center records"} →</a>
       </div>`}
     </div>
-    <p class="map-attribution"><a href="credits.txt" target="_blank" rel="noopener">Malabon boundary credits</a> &middot; Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></p>
+    <p class="map-attribution"><a href="frontend/assets/credits.txt" target="_blank" rel="noopener">Malabon boundary credits</a> &middot; Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></p>
   </div>`;
 }
 function initializeCityMap() {
@@ -498,7 +494,7 @@ function initializeCityMap() {
     container.innerHTML = '<p class="map-error">The interactive map is unavailable. Check your internet connection and reload.</p>';
     return;
   }
-  activeMap = L.map(container,{zoomControl:false,zoomSnap:0.25,scrollWheelZoom:current==="map"}).setView([14.6680,120.9565],13);
+  activeMap = L.map(container,{zoomControl:false,zoomSnap:0.25,scrollWheelZoom:true}).setView([14.6680,120.9565],13);
   L.control.zoom({position:"bottomright"}).addTo(activeMap);
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{
     maxZoom:19,
@@ -746,7 +742,7 @@ function addAdmin() {
     submit.disabled = true;
     try {
       const values = new FormData(form);
-      const response = await fetch("auth.php",{
+      const response = await fetch("backend/auth.php",{
         method:"POST",
         headers:{"Content-Type":"application/json","X-CSRF-Token":authState.csrfToken},
         body:JSON.stringify({
@@ -821,7 +817,7 @@ function addUser() {
     submit.disabled = true;
     try {
       const values = new FormData(form);
-      const response = await fetch("auth.php",{
+      const response = await fetch("backend/auth.php",{
         method:"POST",
         headers:{"Content-Type":"application/json","X-CSRF-Token":authState.csrfToken},
         body:JSON.stringify({
@@ -1178,9 +1174,8 @@ async function startApplication() {
     authState.user.subtype && authState.user.role==="User" ? authState.user.subtype : "",
     authState.user.barangay || ""
   ].filter(Boolean).join(" · ");
-  $("#account-link").href = canManageUsers() ? "#users" : "#dashboard";
-  $("#logout").disabled = false;
-  $("#logout").onclick = signOut;
+  updateAvatar();
+  $("#account-link").onclick = openProfile;
   try {
     await synchronize();
   } catch (error) {
@@ -1195,7 +1190,7 @@ async function startApplication() {
       return;
     }
     $(".green").textContent = "Disconnected";
-    page.innerHTML = '<h2>Connect to MySQL</h2><p>Check that MySQL is running and verify <code>config.php</code>. Reload after the connection is restored.</p>';
+    page.innerHTML = '<h2>Connect to MySQL</h2><p>Check that MySQL is running and verify <code>backend/config.php</code>. Reload after the connection is restored.</p>';
     return;
   }
   window.onhashchange = ()=>{dialog.close();menu(false);render();};
