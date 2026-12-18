@@ -17,13 +17,11 @@ Keep the same application URL when upgrading an existing installation.
    and import database/tulong.sql. This single file creates a fresh database or upgrades
    an existing normalized (3NF) installation. It adds missing tables, barangay
    assignments and user subtypes without dropping existing tables or records.
-4. Copy .env.example to .env in the EMS repository root, outside htdocs.
-   Enter your MySQL details there. Alternatively set TULONG_ENV_FILE in the
-   server environment. Process variables override the .env file.
-   Use one KEY=value per line. Double-quoted values use JSON escaping.
-   Before first use set BOOTSTRAP_SUPER_ADMIN_PASSWORD to a private password
-   of 12 or more characters. Clear it once the account exists. Never commit
-   .env. No .env file belongs in htdocs.
+4. Copy backend/config.example.php to backend/config.php if it does not exist.
+   Enter your MySQL settings in config.php. Never commit this file.
+   To create Super_Admin, set bootstrap_super_admin_password to a private
+   password of at least 12 characters and at most 72 bytes. Clear it once
+   the account exists.
 5. Open http://localhost/TULong/ through Apache. If Apache uses a different
    port, include it in both URLs. Do not double-click index.html.
 

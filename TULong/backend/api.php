@@ -645,7 +645,7 @@ function dashboardCounts(PDO $db, array $actor): array {
 }
 
 try {
-    $config = require __DIR__ . '/config.php';
+    $config = require __DIR__ . '/settings.php';
     $dsn = "mysql:host={$config['host']};port={$config['port']};dbname={$config['database']};charset=utf8mb4";
     $db = new PDO($dsn, $config['username'], $config['password'], [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
@@ -698,5 +698,5 @@ try {
 } catch (Throwable $error) {
     if (isset($db) && $db->inTransaction()) $db->rollBack();
     error_log('TULong database error code ' . $error->getCode());
-    respond(500, ['error'=>'Check MySQL, config.php and the tulong schema migration.']);
+    respond(500, ['error'=>'Check MySQL, database settings and the tulong schema migration.']);
 }

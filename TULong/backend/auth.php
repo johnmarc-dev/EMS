@@ -144,7 +144,7 @@ function ensureBootstrapSuperAdmin(PDO $db, array $config): void {
             $characters = is_string($password) ? preg_match_all('/./us', $password) : false;
             if ($characters === false || $characters < 12 || strlen($password) > 72) {
                 throw new BootstrapSetupError(
-                    'Set a 12-character bootstrap_super_admin_password in config.php to create Super_Admin.'
+                    'Set bootstrap_super_admin_password in backend/config.php to at least 12 characters and at most 72 bytes to create Super_Admin.'
                 );
             }
             $passwordHash = password_hash($password, PASSWORD_DEFAULT);
@@ -218,7 +218,7 @@ function validSubtype(string $subtype): bool {
 }
 
 try {
-    $config = require __DIR__ . '/config.php';
+    $config = require __DIR__ . '/settings.php';
     $dsn = "mysql:host={$config['host']};port={$config['port']};dbname={$config['database']};charset=utf8mb4";
     $db = new PDO($dsn, $config['username'], $config['password'], [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
@@ -534,9 +534,9 @@ try {
     if ((string)$error->getCode() === '23000') {
         authRespond(409, ['error'=>'That username is already registered.']);
     }
-    authRespond(500, ['error'=>'Could not complete the account request. Check MySQL and config.php.']);
+    authRespond(500, ['error'=>'Could not complete the account request. Check MySQL and database settings.']);
 } catch (Throwable $error) {
     if (isset($db) && $db->inTransaction()) $db->rollBack();
     error_log('TULong auth error code ' . $error->getCode());
-    authRespond(500, ['error'=>'Could not complete the account request. Check MySQL and config.php.']);
+    authRespond(500, ['error'=>'Could not complete the account request. Check MySQL and database settings.']);
 }
