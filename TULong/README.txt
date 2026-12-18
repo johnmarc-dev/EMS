@@ -26,8 +26,12 @@ Keep the same application URL when upgrading an existing installation.
    port, include it in both URLs. Do not double-click index.html.
 
 Requires PHP 8 with PDO MySQL and MySQL 8 or MariaDB 10.4+.
+For the demo host at https://tulong.freehosting.dev, the backend accepts only
+that exact HTTPS hostname and localhost. Use the hosting provider's MySQL
+settings in backend/config.php. Use only fake records on free hosting.
 Export tulong in phpMyAdmin to back up data. A fresh install starts empty.
-Login and open self-registration are enabled for localhost. New accounts use
+Login and open self-registration are enabled on localhost and the configured
+demo host. New accounts use
 a 12-character-minimum password and are stored in the separate accounts table
 with a password hash; the users table remains the directory. Remember me keeps
 the current browser signed in for up to 30 days using a revocable token.

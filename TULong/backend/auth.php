@@ -22,10 +22,9 @@ final class AuthInputError extends RuntimeException {
 
 final class BootstrapSetupError extends RuntimeException {}
 
-if (!in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true) ||
-    !in_array(strtolower($_SERVER['SERVER_NAME'] ?? ''), ['localhost', '127.0.0.1', '::1', '[::1]'], true) ||
-    ($_SERVER['HTTP_SEC_FETCH_SITE'] ?? '') === 'cross-site') {
-    authRespond(403, ['error'=>'Open this application on localhost.']);
+require_once __DIR__ . '/request_guard.php';
+if (!isAllowedAppRequest()) {
+    authRespond(403, ['error'=>'Access denied.']);
 }
 
 $method = $_SERVER['REQUEST_METHOD'];
