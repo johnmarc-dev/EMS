@@ -5,11 +5,10 @@ Project layout
   TULong/frontend/css     Stylesheets
   TULong/frontend/js      Browser scripts and map boundary
   TULong/frontend/assets  Images, icons and credits
-  TULong/backend          PHP endpoints, session handling and private config
+  TULong/backend          PHP endpoints and session handling
   database/tulong.sql     Database setup and upgrades, outside htdocs
 
-When upgrading a flat installation, move its private config.php into backend/
-before starting the new version. Keep the same application URL.
+Keep the same application URL when upgrading an existing installation.
 
 1. Copy the entire TULong folder to C:\xampp\htdocs\TULong.
    Keep tulong.sql outside htdocs. Do not put it in mysql\data.
@@ -18,12 +17,13 @@ before starting the new version. Keep the same application URL.
    and import database/tulong.sql. This single file creates a fresh database or upgrades
    an existing normalized (3NF) installation. It adds missing tables, barangay
    assignments and user subtypes without dropping existing tables or records.
-4. Copy backend/config.example.php to backend/config.php. Defaults are 127.0.0.1, port 3306,
-   database tulong, user root and an empty password. Adjust to your local MySQL
-   credentials. Before the first app visit, set the private
-   bootstrap_super_admin_password value in backend/config.php. The first request creates
-   the active Super_Admin account with that password; remove the setting after
-   setup. Never commit config.php.
+4. Copy .env.example to .env in the EMS repository root, outside htdocs.
+   Enter your MySQL details there. Alternatively set TULONG_ENV_FILE in the
+   server environment. Process variables override the .env file.
+   Use one KEY=value per line. Double-quoted values use JSON escaping.
+   Before first use set BOOTSTRAP_SUPER_ADMIN_PASSWORD to a private password
+   of 12 or more characters. Clear it once the account exists. Never commit
+   .env. No .env file belongs in htdocs.
 5. Open http://localhost/TULong/ through Apache. If Apache uses a different
    port, include it in both URLs. Do not double-click index.html.
 
@@ -103,3 +103,10 @@ other sessions and remembered logins. Usernames and assigned roles are read-only
 
 New uploads retain the original file, including embedded metadata, for the signed-in owner.
 Older photos show the cropped thumbnail until the original is uploaded again.
+
+The Super Admin dashboard filters by barangay. Families, medical cases, supplies
+and attendance follow the center. Incidents and missing reports use their own
+barangay. The attendance chart shows daily check-ins and check-outs in Manila
+calendar days for dated records. Other incident statuses count as active until
+marked resolved, closed, completed or cancelled. Missing reports marked found,
+located, reunited, resolved, closed or safe are excluded.

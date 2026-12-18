@@ -1,2 +1,3 @@
-/TULong/config.php
-/TULong/backend/config.php
+.env
+.env.*
+!.env.example
