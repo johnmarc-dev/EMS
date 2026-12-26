@@ -21,6 +21,6 @@ const modules = {
   supplies: ["Food & Water Supply","◫",["Item","Quantity","Center"]],
   medical: ["Medical Assistance","✚",["Case ID","Center","Priority","Status"]],
   transfers: ["Evacuee Transfer","⇆",["Name","From","To","Status"]],
-  users: ["User Management","♙",["Name","Username","Role","Subtype","Barangay","Status"]]
+  users: ["Accounts","♙",["Name","Username","Role","Assigned center","Barangay","Status"]]
 };
 

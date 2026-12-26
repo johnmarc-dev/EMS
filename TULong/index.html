@@ -6,17 +6,19 @@
   <title>T.U.L.O.N.G. | EMS Malabon</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
     integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="frontend/css/style.css?v=20261218d">
+  <link rel="stylesheet" href="frontend/css/style.css?v=20261218m">
   <link rel="stylesheet" href="frontend/css/landing.css?v=20261218e">
   <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
     integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script defer src="frontend/js/malabon.js?v=20261218c"></script>
-  <script defer src="frontend/js/modules.js"></script>
+  <script defer src="frontend/js/modules.js?v=20261226a"></script>
   <script defer src="frontend/js/excel.js"></script>
-  <script defer src="frontend/js/live.js?v=20261218f"></script>
+  <script defer src="frontend/js/live.js?v=20261226a"></script>
   <link rel="stylesheet" href="frontend/css/profile.css?v=20261218k">
   <script defer src="frontend/js/profile.js?v=20261218i"></script>
-  <script defer src="frontend/js/script.js?v=20261218h"></script>
+  <link rel="stylesheet" href="frontend/css/dashboard.css?v=20261226a">
+  <script defer src="frontend/js/dashboard.js"></script>
+  <script defer src="frontend/js/script.js?v=20261226a"></script>
 </head>
 <body class="auth-pending">
   <div id="landing" role="main">
@@ -26,21 +28,18 @@
           <img src="frontend/assets/crest.svg" width="62" height="62" alt="">
           <div>T.U.L.O.N.G.<small>EMS Malabon</small></div>
         </div>
-        <div class="portal-actions">
-          <button data-access="login">Log in</button>
-          <button class="portal-primary" data-access="register">Register</button>
-        </div>
+        <span>City Government of Malabon</span>
       </div>
     </div>
     <div class="portal-hero">
       <div class="portal-wrap">
         <div class="portal-copy">
           <div class="portal-location"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 23S3 13 3 10a9 9 0 1 1 18 0c0 4-9 13-9 13Z" fill="currentColor"/><circle cx="12" cy="10" r="3.5" fill="white"/></svg>Malabon City, NCR</div>
-          <h1>Evacuation<br>Management<br><span>System</span></h1>
-          <p>Log in to find evacuation centers in Malabon and check how many spaces are available.</p>
+          <h1>Evacuation Management System</h1>
+          <p>Find an evacuation center, check capacity alerts or submit a report.</p>
           <div class="portal-actions">
             <button class="portal-primary" data-access="login">Log in <span aria-hidden="true">→</span></button>
-            <button data-access="register">Create an account</button>
+            <button data-access="register">Register as a resident</button>
           </div>
         </div>
       </div>

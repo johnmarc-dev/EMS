@@ -1,0 +1,97 @@
+.city-controls {position:absolute;right:0;top:50%;transform:translateY(-50%);text-align:right;max-width:34%}
+.city-controls small {color:#262833;font-weight:600;margin-top:6px;background:#ffffffdf;border-radius:6px;padding:4px 8px}
+.city-controls select,.city-chart select {width:auto;max-width:100%;font-weight:600;cursor:pointer;background:white;border-radius:10px;box-shadow:0 2px 5px #17172418}
+.hero:has(.city-controls) h1 {max-width:64%}
+#page .city-cards {grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#page .city-cards a:nth-child(odd) {background:linear-gradient(120deg,#fff2f3,#ffe2e6);border-color:#e7bcc1}
+#page .city-cards a:nth-child(even) {background:linear-gradient(120deg,#fff,#eeeff5);border-color:#d0d1da}
+#page .city-cards a {min-height:82px}
+.city-overview {align-items:stretch}
+.city-overview .map-panel {align-self:stretch}
+.city-overview .city-map {height:auto;min-height:335px;max-height:none}
+.emergency {display:flex;flex-direction:column}
+.emergency h3 {background:linear-gradient(100deg,#900008,#e20009);color:white}
+.emergency-row {display:flex;align-items:center;gap:12px;margin:0 14px;padding:12px 0;
+  flex:1;text-decoration:none;color:inherit;border-bottom:1px solid #dfe0e5;overflow-wrap:anywhere}
+.emergency-row:hover b {text-decoration:underline}
+.emergency-row svg {padding:8px;width:39px;height:39px;color:#cf0010;background:#ffe3e7;border-radius:50%}
+.emergency-row.level-2 svg {background:#ffeed6;color:#af5700}
+.emergency-row small {font-size:13px}
+.emergency .more {margin-block:12px}
+.emergency .empty {margin:auto;text-align:center}
+#editor .emergency {margin-bottom:14px}
+.city-capacity .bar {border-radius:8px;overflow:hidden}
+.city-capacity .row span {white-space:nowrap}
+.city-charts {display:grid;grid-template-columns:minmax(0,1.17fr) minmax(0,1fr);gap:var(--gap);margin:var(--gap) 0 24px}
+.city-chart {display:flex;flex-direction:column}
+.city-chart h3 {font-size:17px;padding:12px 16px;min-height:58px;border-bottom:1px solid #dddfe6}
+.city-chart h3 svg {color:#ad0008}
+.city-chart select {margin-left:auto;font-size:13px;padding:7px}
+.trend {width:100%;max-height:260px;margin:auto;fill:#444754;font-size:12px}
+.trend-key {display:flex;justify-content:center;gap:24px;padding:12px;font-size:13px}
+.attendance-trend .empty {margin:auto;text-align:center}
+.incident-body {display:flex;align-items:center;justify-content:center;gap:6%;padding:22px;flex:1}
+.incident-ring {width:46%;max-width:190px;aspect-ratio:1;border-radius:50%;display:grid;place-items:center}
+.incident-ring div {display:grid;place-content:center;background:white;border-radius:50%;width:60%;aspect-ratio:1;text-align:center;font-size:12px}
+.incident-ring strong {font-size:clamp(20px,2vw,32px)}
+.incident-body ul {list-style:none;margin:0;padding:0;flex:1;font-size:14px}
+.incident-body li {display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #dddfe6;gap:6px}
+.city-charts span::before {content:"";display:inline-block;width:11px;height:11px;background:var(--key);border-radius:3px;margin-right:7px}
+@media(min-width:701px){
+  .city-capacity .row {grid-template-columns:minmax(0,1.2fr) minmax(0,1.8fr) minmax(155px,auto) 96px}
+}
+@media(max-width:999px){
+  .city-overview .city-map {min-height:300px}
+  .city-charts {grid-template-columns:1fr}
+}
+@media(max-width:700px){
+  #page .city-cards {grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  .city-controls {position:static;transform:none;display:flex;align-items:center;gap:6px;max-width:none;margin-top:12px;text-align:left}
+  .city-controls select {width:50%;font-size:14px}
+  .city-controls small {margin:0;font-size:11px}
+  .hero:has(.city-controls) h1 {max-width:95%}
+  .city-capacity .row {grid-template-columns:minmax(0,1fr) auto}
+  .city-capacity .row span:first-of-type {grid-row:2;grid-column:1;justify-self:start}
+  .city-capacity .row .bar {grid-row:3}
+  .city-capacity .row .badge {grid-row:1;grid-column:2}
+  .incident-body {padding:14px;gap:12px}
+  .incident-body ul {font-size:12px}
+  .incident-ring div {font-size:10px}
+  .city-chart h3 {font-size:15px}
+  .trend {font-size:14px}
+}
+
+/* Shared municipal service layout */
+@media screen {
+  body.authenticated, body #landing {background:#f4f6f8;color:#172c40;font-family:"Segoe UI",Arial,sans-serif}
+  #landing .portal-bar,#sidebar,#sidebar .rail-map {background:#153552;color:white;box-shadow:none}
+  #landing .portal-bar .portal-wrap {min-height:80px}
+  #landing .portal-hero {background:white;flex:none;padding:clamp(36px,8vh,84px) 0;border-bottom:1px solid #ccd6df}
+  #landing .portal-hero::before,#landing .portal-hero::after,.portal-location::after,
+  #page .hero::before,#page .hero::after,#page .tag::after {display:none}
+  #landing .portal-copy {max-width:730px;margin:auto;text-align:center}
+  #landing .portal-location,#landing .portal-actions {justify-content:center}
+  #landing .portal-copy h1 {font-size:clamp(28px,4vw,46px);line-height:1.15;letter-spacing:-.02em;margin:14px auto}
+  #landing .portal-copy p {margin:0 auto 26px;max-width:55ch;font-size:17px;line-height:1.5}
+  #landing .portal-features {margin:26px auto}
+  #landing .portal-features>div,#page .role-cards>a:nth-child(n),#page .panel,dialog {
+    border:1px solid #ccd6df;background:white;box-shadow:none;border-radius:6px
+  }
+  #landing button,body button,body input,body select {border-radius:5px;box-shadow:none}
+  #landing .portal-primary,body button.red,#sidebar nav button.active {background:#135e99;color:white}
+  #landing .portal-primary:hover,body button.red:hover,#sidebar nav button:hover {background:#0a487a;color:white}
+  #landing .portal-location,#landing .portal-features svg,#page .tag {color:#24577d}
+  #page .hero h1 {font-size:clamp(24px,2.4vw,32px);letter-spacing:normal;color:#153552}
+  #page .metric-icon {background:#e8f1fa;color:#174975;box-shadow:none;border-radius:5px}
+  #page .role-cards>a:nth-child(n):hover {border-color:#135e99;background:#f4f9ff}
+  #page th {background:#edf2f7;color:#153552;font-size:14px}
+  #page tbody tr:hover {background:#f1f7fc}
+  #page .emergency h3 {background:#ad2331}
+  body :focus-visible {outline:3px solid #d38c00;outline-offset:3px}
+  body label[hidden] {display:none}
+}
+@media (max-width:600px) {
+  #landing .portal-bar .portal-wrap>span {display:none}
+  #landing .portal-actions {flex-direction:column;gap:10px}
+  #landing .portal-actions button {width:100%}
+}

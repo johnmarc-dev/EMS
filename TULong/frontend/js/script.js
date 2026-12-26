@@ -16,31 +16,19 @@ const groups = {
   RECORDS:["evacuees","users","reports"]
 };
 const oversightGroups = {
-  OVERVIEW:["dashboard"],
-  "EVACUATION CENTERS":groups["EVACUATION CENTERS"],
-  EVACUEES:groups.EVACUEES,
-  OPERATIONS:groups.OPERATIONS,
-  "RESPONSE & SUPPLIES":groups["RESPONSE & SUPPLIES"],
+  ...groups,
   RECORDS:["evacuees","reports"],
   ADMINISTRATION:["barangays","admins","users","activity"]
 };
 function moduleTitle(key) {
   const labels = canCreateAdmin()
-    ? {dashboard:"City Dashboard",reports:"Citywide Reports"}
+    ? {reports:"Citywide Reports"}
     : authState.user?.role==="Admin"
-      ? {dashboard:"Barangay Dashboard",users:"Personnel Management",reports:"Barangay Reports"}
+      ? {users:"Staff accounts",reports:"Barangay Reports"}
       : {};
   return key==="dashboard" ? dashboardProfile().title : labels[key] || modules[key][0];
 };
-const canAddRecord = key => {
-  if(!canWriteModule(key) || key==="users") return false;
-  const subtype = authState.user?.subtype;
-  return !(
-    (subtype==="Evacuation Center Personnel" && key==="centers") ||
-    (subtype==="Rescue Team" && key==="transfers") ||
-    (subtype==="Driver" && ["vehicles","transfers"].includes(key))
-  );
-};
+const canAddRecord = key => key!=="users" && canWriteModule(key);
 let current = "dashboard";
 function capacityAlerts() {
   return modules.centers[3].filter(([, ,limit,count])=>count>=limit*0.8)
@@ -51,29 +39,19 @@ function capacityAlerts() {
         Math.floor(ratio*100)+"%",ratio>=0.95?"#d90011":"#ed9200"];
     });
 }
-let activity = [];
+
 const identities = {};
 let dashboardCounts = null;
 let barangayOptions = [];
 const canManageUsers = () => ["Super Admin","Admin"].includes(authState.user?.role);
 const canCreateAdmin = () => authState.user?.role === "Super Admin";
 const userReadableModules = {
-  "Registration Officer":["centers","register","evacuees","families","attendance"],
-  "Evacuation Center Personnel":["centers","operations","supplies"],
-  "Rescue Team":["centers","teams","routes","incidents","transfers"],
-  "Driver":["centers","vehicles","routes","transfers"],
-  "Medical Personnel":["centers","medical"],
-  "Evacuee":["centers","incidents","missing"],
-  "Public User":["centers"]
+  Staff:["centers","register","evacuees","families","attendance"],
+  Resident:["centers","incidents","missing"]
 };
 const userWritableModules = {
-  "Registration Officer":["evacuees","families","attendance"],
-  "Evacuation Center Personnel":["centers","operations","supplies"],
-  "Rescue Team":["incidents","transfers"],
-  "Driver":["vehicles","transfers"],
-  "Medical Personnel":["medical"],
-  "Evacuee":["incidents","missing"],
-  "Public User":[]
+  Staff:["evacuees","families","attendance"],
+  Resident:["incidents","missing"]
 };
 const editableModules = new Set([
   "centers","evacuees","families","attendance","missing","operations",
@@ -83,30 +61,32 @@ const canReadModule = key => {
   const role = authState.user?.role;
   return (role === "Super Admin" && Object.values(oversightGroups).some(ids=>ids.includes(key))) ||
     (role === "Admin" && Object.values(groups).some(ids=>ids.includes(key))) ||
-    (role === "User" && (
-      (userReadableModules[authState.user?.subtype] || ["centers"]).includes(key) ||
-      ["dashboard","capacity","map"].includes(key)
-    ));
+    (role in userReadableModules && (userReadableModules[role].includes(key) ||
+      ["dashboard","capacity","map"].includes(key)));
 };
 const canWriteModule = key => {
   const role = authState.user?.role;
   return (key === "users" && canManageUsers()) ||
     (canManageUsers() && editableModules.has(key)) ||
-    (role === "User" && (userWritableModules[authState.user?.subtype] || []).includes(key));
+    (userWritableModules[role] || []).includes(key);
 };
-async function synchronize(change) {
-  const response = await fetch("backend/api.php", change ? {
+async function requestJSON(endpoint, payload, fallback) {
+  const response = await fetch(endpoint, payload ? {
     method:"POST",
     headers:{"Content-Type":"application/json","X-CSRF-Token":authState.csrfToken},
-    body:JSON.stringify(change)
-  } : {});
+    body:JSON.stringify(payload)
+  } : {headers:{Accept:"application/json"}});
   const result = await response.json();
-  if (!response.ok) {
-    const error = new Error(result.error);
+  if(!response.ok) {
+    const error = new Error(result.error || fallback);
     error.status = response.status;
     throw error;
   }
-  applySnapshot(result);
+  return result;
+}
+
+async function synchronize(change) {
+  applySnapshot(await requestJSON("backend/api.php",change,"Could not synchronize records."));
 }
 function applySnapshot(result) {
   dataVersion = result.version || "";
@@ -120,32 +100,34 @@ function applySnapshot(result) {
     identities[key] = rows.map(([id,revision])=>({id,revision}));
     modules[key][3] = rows.map(row=>row.slice(2).map(value=>value??""));
   }
-  const count = capacityAlerts().length;
-  $("#alert-count").hidden = !count;
-  $("#alert-count").textContent = count;
   $(".green").textContent = "System online";
   barangayOptions = result.barangays || [];
+  if(!barangayOptions.includes(dashboardArea)) dashboardArea = "";
+  lastChecked = new Date();
   activityEntries = result.activity;
-  activity = activityEntries.map(entry=>[
-    modules[entry.section]?.[0] || entry.section,
-    [entry.actor_username,entry.description||entry.action].filter(Boolean).join(" - "),
-    activityDate(entry).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}),"#179345"
-  ]);
+  updateAlertCount();
+}
+
+function updateAlertCount() {
+  const city = current==="dashboard" && canCreateAdmin();
+  const count = city ? citySnapshot().alerts.length : capacityAlerts().length;
+  $("#alerts").setAttribute("aria-label",city?"View emergency alerts":"View capacity alerts");
+  $("#alert-count").hidden = !count;
+  $("#alert-count").textContent = count;
 }
 const escapeText = value => String(value).replace(/[&<>"']/g, c =>
   ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
 
 async function refreshAuthState() {
-  const response = await fetch("backend/auth.php", {headers:{Accept:"application/json"}});
-  const result = await response.json();
-  if(!response.ok) throw new Error(result.error||"Could not check the sign-in status.");
+  const result = await requestJSON("backend/auth.php",null,"Could not check the sign-in status.");
   authState = {csrfToken:result.csrfToken,user:result.authenticated?result.user:null};
 }
 function showLanding(message="") {
   $("#profile").close();
   dataVersion="";
   activityEntries=[];
-  activity=[];
+  dashboardArea="";
+  trendDays=7;
   refreshActivityTable=null;
   window.onhashchange = null;
   document.title = "T.U.L.O.N.G. | EMS Malabon";
@@ -175,7 +157,7 @@ function renderAuth(mode,message="") {
     <div class="auth-content">
     <div class="portal-location">${uiIcon("pin")} Malabon City, NCR</div>
     <h1 id="auth-title">${registering?"Create your account":"Welcome back"}</h1>
-    <p class="auth-description">${registering?"Create a public account to view centers and available space.":"Log in to access your dashboard."}</p>
+    <p class="auth-description">${registering?"Register as a resident to view maps, receive capacity alerts and submit reports.":"Log in to access your dashboard."}</p>
     <p class="auth-error" role="alert">${escapeText(message)}</p>
     <form id="auth-form" class="${registering?"auth-register":"auth-login"}">
       ${registering?'<label>Full name<input name="name" type="text" maxlength="70" autocomplete="name" required></label>':""}
@@ -247,13 +229,7 @@ function renderAuth(mode,message="") {
     const submit = event.currentTarget.querySelector(".auth-submit");
     submit.disabled = true;
     try {
-      const response = await fetch("backend/auth.php",{
-        method:"POST",
-        headers:{"Content-Type":"application/json","X-CSRF-Token":authState.csrfToken},
-        body:JSON.stringify(payload)
-      });
-      const result = await response.json();
-      if(!response.ok) throw new Error(result.error||"The account request failed.");
+      const result = await requestJSON("backend/auth.php",payload,"The account request failed.");
       authState = {csrfToken:result.csrfToken,user:result.user};
       await startApplication();
     } catch(error) {
@@ -265,15 +241,9 @@ function renderAuth(mode,message="") {
   };
 }
 async function signOut() {
-  const response = await fetch("backend/auth.php",{
-    method:"POST",
-    headers:{"Content-Type":"application/json","X-CSRF-Token":authState.csrfToken},
-    body:JSON.stringify({action:"logout"})
-  });
-  const result = await response.json();
-  if(!response.ok) throw new Error(result.error||"Could not sign out.");
+  await requestJSON("backend/auth.php",{action:"logout"},"Could not sign out.");
   await refreshAuthState();
-  showLanding("You have signed out.");
+  showLanding();
 }
 
 function menu(open) {
@@ -295,51 +265,23 @@ $("nav").onclick = event => {
 
 
 const roleDashboards = {
-  "Super Admin": {
-    title:"Main Dashboard", metrics:["registered","centers","families","missing"],
-    links:["barangays","admins","users","reports","activity"], map:true
-  },
+  "Super Admin": {title:"Main Dashboard"},
   Admin: {
     title:"Barangay Dashboard", metrics:["registered","people","free","incidents"],
     links:["register","centers","users","reports","incidents"], map:true
   },
-  "Registration Officer": {
-    title:"Registration Dashboard", metrics:["registered","families","attendance","free"],
-    links:["register","attendance","families","evacuees"],
+  Staff: {
+    title:"Center dashboard", metrics:["registered","people","attendance","free"],
+    links:["register","attendance","families","map"],
     summary:["Registrations by center","evacuees",3]
   },
-  "Evacuation Center Personnel": {
-    title:"Center Operations", metrics:["people","free","operations","emptyStock"],
-    links:["centers","supplies","operations","capacity"],
-    summary:["Supply records by center","supplies",2]
-  },
-  "Rescue Team": {
-    title:"Rescue Dashboard", metrics:["incidents","openTransfers","teams","routes"],
-    links:["incidents","transfers","teams","routes","map"], map:true,
-    summary:["Incident reports by status","incidents",2]
-  },
-  Driver: {
-    title:"Driver Dashboard", metrics:["openTransfers","vehicles","routes","free"],
-    links:["transfers","vehicles","routes","map"], map:true,
-    summary:["Vehicles by status","vehicles",2]
-  },
-  "Medical Personnel": {
-    title:"Medical Dashboard", metrics:["medical","caseCenters","people","free"],
-    links:["medical","centers","map"],
-    summary:["Medical cases by priority","medical",2]
-  },
-  Evacuee: {
-    title:"Evacuee Dashboard", metrics:["free","available","centers","full"],
-    links:["map","centers","incidents","missing"], map:true
-  },
-  "Public User": {
-    title:"Find an evacuation center", metrics:["available","free","centers","capacity"],
-    links:["map","capacity","centers"], map:true
+  Resident: {
+    title:"Evacuation information", metrics:["available","free","centers","full"],
+    links:["map","capacity","incidents","missing"], map:true
   }
 };
 function dashboardProfile() {
-  const user = authState.user;
-  return roleDashboards[user.role==="User" ? user.subtype : user.role] || roleDashboards["Public User"];
+  return roleDashboards[authState.user.role] || roleDashboards.Resident;
 }
 
 function dashboardMetrics(profile) {
@@ -349,7 +291,6 @@ function dashboardMetrics(profile) {
   const people = centers.reduce((sum,row)=>sum+Number(row[3]),0);
   const full = centers.filter(row=>Number(row[3])>=Number(row[2])).length;
   const metrics = {
-    areas:["Barangays",barangayOptions.length,"barangays"],
     missing:["Missing Person Reports",rows("missing").length,"missing"],
     centers:["Evacuation Centers",centers.length,"centers"],
     available:["Centers with space",centers.length-full,"capacity"],
@@ -395,59 +336,59 @@ function roleSummary([title,key,column]) {
 }
 
 function roleDashboard() {
+  if(canCreateAdmin()) return cityDashboard();
+  if(authState.user.role==="Staff" && !modules.centers[3].length)
+    return '<div class="panel">Ask an administrator to assign your evacuation center.</div>';
   const profile = dashboardProfile();
   const labels = {register:"Evacuee registration",centers:canWriteModule("centers")?"Manage centers":"View centers",
     map:"Center map",capacity:"Center capacity",medical:"Medical cases",transfers:"Transfers",
     attendance:"Check-in & check-out",supplies:"Supplies",missing:"Report a missing person",
-    users:canCreateAdmin()?"Users":"Personnel",barangays:"Barangays",admins:"Admins"};
+    users:canCreateAdmin()?"Users":"Staff accounts",barangays:"Barangays",admins:"Admins"};
   const shortcuts = profile.links.filter(canReadModule).map(key=>
     '<a href="#'+key+'">'+escapeText(labels[key]||moduleTitle(key))+'</a>').join("");
   const summary = profile.summary ? roleSummary(profile.summary) : "";
   const alerts = feed("Capacity Alerts",capacityAlerts().slice(0,3),"red",true);
-  const history = canCreateAdmin()?feed("Recent Activity",activity.slice(0,4),"black",true):"";
   const primary = profile.map ? mapPanel(true) : summary;
-  const side = (profile.map ? summary : "")+alerts+history;
+  const side = (profile.map ? summary : "")+alerts;
   return dashboardMetrics(profile)+'<div class="grid">'+primary+'<div class="stack">'+side+'</div></div>'+capacity(4)+'<div class="role-actions" role="group" aria-label="Quick actions">'+shortcuts+
     '<button data-refresh>Refresh dashboard</button></div>'+
     '<p class="note">Capacity alerts start at 80%. Checks for updates every 5 seconds while this page is active.</p>';
 }
 
-function cards(dashboard) {
+function centerCards() {
   const centers = modules.centers[3];
   const total = centers.reduce((sum,r)=>sum+r[2],0);
   const people = centers.reduce((sum,r)=>sum+r[3],0);
-  const items = dashboard
-    ? [["Total Evacuees",dashboardCounts?.evacuees??modules.evacuees[3].length],["Active Evacuation Centers",centers.length],
-       ["Registered Families",dashboardCounts?.families??modules.families[3].length],["Missing Persons",dashboardCounts?.missing??modules.missing[3].length]]
-    : [["Total Centers",centers.length],["Total Capacity",total],
+  const items = [["Total Centers",centers.length],["Total Capacity",total],
        ["Occupants",people],["Available Slots",total-people]];
-  if(dashboard && authState.user?.role==="Super Admin") {
-    items.push(["Medical Cases",dashboardCounts?.medical??0,modules.medical[1]]);
-  }
   const symbols = ["♙","⌂","◎","⌕"];
-  return '<div class="cards">'+items.map(([name,value,symbol],i)=>
-    `<article><span class="card-symbol" aria-hidden="true">${symbol ?? symbols[i] ?? ""}</span>
+  return '<div class="cards">'+items.map(([name,value],i)=>
+    `<article><span class="card-symbol" aria-hidden="true">${symbols[i]}</span>
      <div>${name}<strong>${value}</strong></div></article>`).join("")+'</div>';
 }
-function capacity(limit) {
-  const rows = modules.centers[3].slice(0,limit).map(([name,area,max,count])=>{
+function capacityStatus(max,count) {
+  return Number(count)>=max ? "Full" : count>=max*0.8 ? "Near full" : "Available";
+}
+function capacity(limit,centers=modules.centers[3]) {
+  const city = current==="dashboard" && canCreateAdmin();
+  const rows = centers.slice(0,limit).map(([name,area,max,count])=>{
     const ratio = count/max;
-    const status = ratio>=1?"Full":ratio>=0.8?"Near full":"Available";
+    const status = capacityStatus(max,count);
     const percent = Math.floor(100*ratio);
+    const color = ratio>=1 ? "#c8000c" : ratio>=.8 ? "#f59e0b" : "#17803b";
     return `<div class="row"><b>${escapeText(name)}</b>
-      <div class="bar"><div style="width:${percent}%;background:${ratio>=.8?"#ba0009":"#878793"}"></div></div>
-      <span>${percent}%</span><span class="badge" style="background:${ratio>=1?"#ffd6da":ratio>=.8?"#ffe7bf":"#dff0e5"}">${status}</span></div>`;
+      <div class="bar"><div style="width:${percent}%;background:${city?color:ratio>=.8?"#ba0009":"#878793"}"></div></div>
+      <span>${city?count+" / "+max+" ("+percent+"%)":percent+"%"}</span><span class="badge" style="background:${ratio>=1?"#ffd6da":ratio>=.8?"#ffe7bf":"#dff0e5"}">${status}</span></div>`;
   });
   const centerAction = canWriteModule("centers") ? "Edit centers" : "View centers";
-  return `<div class="panel capacity"><h3>${uiIcon("capacity")}Evacuation Center Capacity
+  return `<div class="panel capacity${city?" city-capacity":""}"><h3>${uiIcon("capacity")}Evacuation Center Capacity
     <a href="${limit?"#capacity":"#centers"}">${limit?"View all centers":centerAction} →</a></h3>${rows.join("") || '<p class="empty">No centers registered.</p>'}</div>`;
 }
 let activeMap = null;
 let cityMarkers = {};
 function mapPanel(compact=false) {
   const centers = modules.centers[3];
-  const canEditCenters = canWriteModule("centers") &&
-    !(authState.user?.role==="User" && authState.user?.subtype==="Evacuation Center Personnel");
+  const canEditCenters = canWriteModule("centers");
   const mappedCount = centers.filter(row=>row[4]!=="" && row[5]!=="").length;
   const rows = compact ? "" : centers.map((row,index)=>{
     const mapped = row[4]!=="" && row[5]!=="";
@@ -509,6 +450,7 @@ function initializeCityMap() {
   }).addTo(activeMap);
   const located = [];
   modules.centers[3].forEach((row,index)=>{
+    if(current==="dashboard" && canCreateAdmin() && dashboardArea && row[1]!==dashboardArea) return;
     if(row[4]==="" || row[5]==="") return;
     const latitude = Number(row[4]);
     const longitude = Number(row[5]);
@@ -597,20 +539,33 @@ function feed(title,items,style,compact=false) {
       <div><b>${escapeText(name)}</b><small>${escapeText(details)}</small></div><time>${escapeText(time)}</time></div>`).join("")
     ) + (compact?footer:"")+"</div>";
 }
-function showFeed(urgent) {
+function showCapacityAlerts() {
   form.onsubmit = null;
-  form.innerHTML = (urgent?feed("Capacity alerts",capacityAlerts(),"red"):feed("Activity history",activity,"black"))+
+  const city = current==="dashboard" && canCreateAdmin();
+  form.innerHTML = (city ? emergencyAlerts(citySnapshot().alerts,false) : feed("Capacity alerts",capacityAlerts(),"red"))+
     '<button type="button">Close</button>';
   form.querySelector("button").onclick = ()=>dialog.close();
   dialog.showModal();
 }
-$("#alerts").onclick = () => showFeed(true);
+$("#alerts").onclick = showCapacityAlerts;
+page.addEventListener("change",event=>{
+  if(!canCreateAdmin() || current!=="dashboard") return;
+  if(event.target.id==="city-area") {
+    dashboardArea = event.target.value;
+    render();
+    $("#city-area").focus({preventScroll:true});
+  } else if(event.target.id==="trend-days") {
+    trendDays = Number(event.target.value);
+    $(".attendance-trend").outerHTML = attendanceChart(citySnapshot().attendance);
+    $("#trend-days").focus({preventScroll:true});
+  }
+});
 page.addEventListener("click",event=>{
   if(event.target.closest("[data-refresh]")) return location.reload();
   if(event.target.closest("[data-print]")) return window.print();
   const button = event.target.closest("[data-feed]");
   if(button?.dataset.feed==="activity") { location.hash="activity"; return; }
-  if(button) showFeed(true);
+  if(button) showCapacityAlerts();
   const centerButton = event.target.closest("[data-center-map]");
   if(!centerButton || !activeMap) return;
   const index = centerButton.dataset.centerMap;
@@ -635,9 +590,7 @@ const createLabels = {
 };
 function rowActions(key,row,index) {
   if(key==="transfers" && /^(completed|cancelled)$/i.test(row[3])) return "Closed";
-  const label = key==="transfers" || (key==="vehicles" && authState.user.subtype==="Driver")
-    ? "Update status" : key==="centers" && authState.user.subtype==="Evacuation Center Personnel"
-    ? "Update capacity" : "Edit";
+  const label = key==="transfers" ? "Update status" : "Edit";
   let buttons = '<button data-index="'+index+'">'+label+'</button>';
   if(key==="evacuees" && canAddRecord("attendance")) {
     buttons += '<button data-attend="'+index+'">'+(row[4]==="Checked in"?"Check out":"Check in")+'</button>';
@@ -647,32 +600,38 @@ function rowActions(key,row,index) {
   return buttons;
 }
 function records(key) {
-  if(key==="missing" && authState.user.subtype==="Evacuee") {
-    page.insertAdjacentHTML("beforeend",'<div class="panel toolbar"><p>Submit a missing-person report to your barangay. Reports are private and will not appear here.</p><button class="red" data-add>Submit report</button></div>');
+  if(["missing","incidents"].includes(key) && authState.user.role==="Resident") {
+    page.insertAdjacentHTML("beforeend",'<div class="panel toolbar"><p>Send a private report to the selected barangay.</p><button class="red" data-add>Submit report</button></div>');
     page.querySelector("[data-add]").onclick=()=>edit(key);
     return;
   }
   const [, ,fields,data] = modules[key];
   const canWrite = canWriteModule(key);
-  const canEditRows = canWrite && key!=="attendance" &&
-    !(["incidents","missing"].includes(key) && authState.user?.role==="User" &&
-      (["Evacuee","Rescue Team"].includes(authState.user?.subtype)));
+  const canEditRows = canWrite && key!=="attendance";
   const canAdd = canAddRecord(key);
   const section = document.createElement("div");
   section.className = "panel";
-  section.innerHTML = `<div class="toolbar"><input type="search" placeholder="Search records" aria-label="Search records">
+  const statusFilter = key==="reports" ? `<select id="report-status" aria-label="Filter by capacity status">
+    <option value="">All statuses</option>
+    <option>Available</option>
+    <option>Near full</option>
+    <option>Full</option>
+  </select>` : "";
+  section.innerHTML = `<div class="toolbar"><input type="search" placeholder="Search records" aria-label="Search records">${statusFilter}
     ${["admins","barangays"].includes(current)&&canCreateAdmin()?'<button class="red" data-add-admin>+ Add Admin</button>':""}
-    ${current==="users"&&canManageUsers()?'<button class="red" data-add-user>+ Add User</button>':""}
+    ${current==="users"&&canManageUsers()?'<button class="red" data-add-user>+ Add Staff</button>':""}
     ${key==="reports"?'<button data-print>Print report</button><button class="red" data-excel>Export to Excel</button>':""}
     ${canAdd?`<button class="red" data-add>+ ${createLabels[key]||"Add record"}</button>`:""}</div>
     <div class="scroll"><table><thead><tr>${fields.map(f=>"<th>"+f+"</th>").join("")}${canEditRows?"<th>Actions</th>":""}</tr></thead>
     <tbody></tbody></table></div>`;
   page.append(section);
   const search = section.querySelector("input");
+  const filter = section.querySelector("#report-status");
   const body = section.querySelector("tbody");
   function refresh() {
     const term = search.value.trim().toLowerCase();
-    const matches = row=>row.join(" ").toLowerCase().includes(term);
+    const matches = row=>(!filter?.value || capacityStatus(row[2],row[3])===filter.value) &&
+      row.join(" ").toLowerCase().includes(term);
     if(key==="reports") {
       const excel=section.querySelector("[data-excel]");
       const rows=data.filter(matches);
@@ -681,6 +640,10 @@ function records(key) {
     }
     body.innerHTML = data.map((row,i)=>{
       if(key==="users" && (current==="admins") !== (row[2]==="Admin")) return "";
+      if(key==="users") {
+        row = [...row];
+        row[3] = row[2]==="Staff" ? modules.centers[3][identities.centers.findIndex(c=>String(c.id)===row[3])]?.[0] || "Unassigned" : "-";
+      }
       return matches(row)
       ? `<tr>${row.map((v,i)=>`<td data-field="${escapeText(fields[i])}">${escapeText(v)}</td>`).join("")}
         ${canEditRows?`<td>${rowActions(key,row,i)}</td>`:""}</tr>`:"";
@@ -688,6 +651,7 @@ function records(key) {
       `<tr><td colspan="${fields.length+(canEditRows?1:0)}">No matching records.</td></tr>`;
   }
   search.oninput = refresh;
+  if(filter) filter.onchange = refresh;
   const addButton = section.querySelector("[data-add]");
   if(addButton) addButton.onclick = ()=>edit(key);
   const addAdminButton = section.querySelector("[data-add-admin]");
@@ -710,7 +674,7 @@ function barangayList() {
 function addAdmin() {
   if(!canCreateAdmin()) return;
   form.innerHTML = `<h2>Add Admin</h2>
-    <p>Create an active Admin account limited to one barangay. Admins can manage operational records and User accounts in that barangay.</p>
+    <p>Create an active Admin account limited to one barangay. Admins can manage operational records and Staff accounts in that barangay.</p>
     <p role="alert"></p>
     <label>Full name<input name="name" type="text" maxlength="70" autocomplete="name" required></label>
     <label>Username<input name="username" type="text" minlength="3" maxlength="32"
@@ -742,20 +706,14 @@ function addAdmin() {
     submit.disabled = true;
     try {
       const values = new FormData(form);
-      const response = await fetch("backend/auth.php",{
-        method:"POST",
-        headers:{"Content-Type":"application/json","X-CSRF-Token":authState.csrfToken},
-        body:JSON.stringify({
-          action:"createAdmin",
-          name:values.get("name"),
-          username:values.get("username"),
-          barangay:values.get("barangay"),
-          password:values.get("password"),
-          confirmPassword:values.get("confirmPassword")
-        })
-      });
-      const result = await response.json();
-      if(!response.ok) throw new Error(result.error||"Could not create the Admin account.");
+      const result = await requestJSON("backend/auth.php",{
+        action:"createAdmin",
+        name:values.get("name"),
+        username:values.get("username"),
+        barangay:values.get("barangay"),
+        password:values.get("password"),
+        confirmPassword:values.get("confirmPassword")
+      },"Could not create the Admin account.");
       const {id,revision,name,username,role,status} = result.account;
       modules.users[3].push([name,username,role,"Administrator",result.account.barangay,status]);
       if(!barangayOptions.includes(result.account.barangay)) barangayOptions.push(result.account.barangay);
@@ -769,32 +727,34 @@ function addAdmin() {
   };
   dialog.showModal();
 }
+function centerChoices(selected) {
+  return '<option value="">Select a center</option>'+modules.centers[3].map(([name,area],i)=>{
+    const id = String(identities.centers[i].id);
+    return '<option value="'+id+'" '+(id===selected?'selected':'')+'>'+escapeText(name+' - '+area)+'</option>';
+  }).join("");
+}
 function addUser() {
   if(!canManageUsers()) return;
-  const subtypes = [
-    "Registration Officer","Evacuation Center Personnel","Rescue Team",
-    "Driver","Medical Personnel","Evacuee","Public User"
-  ];
-  const isAdmin = authState.user?.role==="Admin";
-  const assignedArea = authState.user?.barangay || "";
-  form.innerHTML = `<h2>Add User</h2>
-    <p>Create an operational account. Public registration continues to create unassigned Public User accounts.</p>
+  if(!modules.centers[3].length) {
+    form.innerHTML = '<h2>Add Staff</h2><p>Create an evacuation center before assigning staff.</p><button type="button">Close</button>';
+    form.querySelector("button").onclick = ()=>dialog.close();
+    dialog.showModal();
+    return;
+  }
+  form.innerHTML = `<h2>Add Staff</h2>
+    <p>Staff can register evacuees and record attendance at one center.</p>
     <p role="alert"></p>
     <label>Full name<input name="name" type="text" maxlength="70" autocomplete="name" required></label>
     <label>Username<input name="username" type="text" minlength="3" maxlength="32"
       pattern="[A-Za-z0-9._\\-]{3,32}" autocomplete="username" required></label>
-    <label>User subtype<select name="subtype" required>${subtypes.map(value=>
-      `<option value="${value}">${value}</option>`).join("")}</select></label>
-    <label>Assigned barangay<input name="barangay" type="text" maxlength="70"
-      ${isAdmin?`value="${escapeText(assignedArea)}" readonly`:''} list="barangay-options"></label>
-    ${barangayList()}
+    <label>Assigned center<select name="subtype" required>${centerChoices()}</select></label>
     <label>Password<input name="password" type="password" minlength="12" maxlength="72" autocomplete="new-password" required></label>
     <label>Confirm password<input name="confirmPassword" type="password" minlength="12" maxlength="72" autocomplete="new-password" required></label>
-    <div class="flex"><button type="button" data-cancel>Cancel</button><button class="red push" type="submit">Create User</button></div>`;
+    <div class="flex"><button type="button" data-cancel>Cancel</button><button class="red push" type="submit">Create Staff</button></div>`;
   const password = form.querySelector('[name="password"]');
   const confirmation = form.querySelector('[name="confirmPassword"]');
-  const subtype = form.querySelector('[name="subtype"]');
-  const barangay = form.querySelector('[name="barangay"]');
+
+
   const validate = ()=>{
     const characters = Array.from(password.value).length;
     const bytes = new TextEncoder().encode(password.value).length;
@@ -804,11 +764,11 @@ function addUser() {
     confirmation.setCustomValidity(
       confirmation.value && confirmation.value !== password.value ? "Passwords do not match." : ""
     );
-    barangay.required = isAdmin || subtype.value !== "Public User";
+
   };
   password.addEventListener("input",validate);
   confirmation.addEventListener("input",validate);
-  subtype.addEventListener("change",validate);
+
   validate();
   form.querySelector("[data-cancel]").onclick = ()=>dialog.close();
   form.onsubmit = async event=>{
@@ -817,21 +777,14 @@ function addUser() {
     submit.disabled = true;
     try {
       const values = new FormData(form);
-      const response = await fetch("backend/auth.php",{
-        method:"POST",
-        headers:{"Content-Type":"application/json","X-CSRF-Token":authState.csrfToken},
-        body:JSON.stringify({
-          action:"createUser",
-          name:values.get("name"),
-          username:values.get("username"),
-          subtype:values.get("subtype"),
-          barangay:values.get("barangay"),
-          password:values.get("password"),
-          confirmPassword:values.get("confirmPassword")
-        })
-      });
-      const result = await response.json();
-      if(!response.ok) throw new Error(result.error||"Could not create the User account.");
+      const result = await requestJSON("backend/auth.php",{
+        action:"createUser",
+        name:values.get("name"),
+        username:values.get("username"),
+        subtype:values.get("subtype"),
+        password:values.get("password"),
+        confirmPassword:values.get("confirmPassword")
+      },"Could not create the Staff account.");
       const {id,revision,name,username,role,subtype:userSubtype,barangay:userBarangay,status} = result.account;
       modules.users[3].push([name,username,role,userSubtype,userBarangay,status]);
       identities.users.push({id,revision});
@@ -933,6 +886,11 @@ function edit(key,index,coordinates,personIndex) {
   if(coordinates) [values[4],values[5]] = coordinates;
   form.innerHTML = `<h2>${name}</h2><p>Local MySQL · Use fictional information only.</p><p role="alert"></p>`+
     fields.map((f,i)=>{
+      if(authState.user.role==="Resident") {
+        if(f==="Status") return '<input type="hidden" value="Reported">';
+        if(f==="Barangay") return '<label>Barangay<select required><option value="">Choose a barangay</option>'+
+          barangayOptions.map(area=>'<option>'+escapeText(area)+'</option>').join("")+'</select></label>';
+      }
       if(i===0 && ["attendance","transfers"].includes(key)) {
         if(index!==undefined) return '<label>Evacuee<input readonly value="'+escapeText(values[0])+'"></label>';
         const choices=modules.evacuees[3].map(([person,age,,center,state],n)=>
@@ -956,29 +914,21 @@ function edit(key,index,coordinates,personIndex) {
       if(key==="users" && ["Role","Status"].includes(f)) {
         const fixedAccount = values[1] === "Super_Admin";
         const options = f==="Role"
-          ? fixedAccount ? ["Super Admin"] : authState.user?.role==="Admin" ? ["User"] : ["Admin","User"]
+          ? fixedAccount ? ["Super Admin"] : authState.user?.role==="Admin" ? ["Staff"] : ["Admin","Staff","Resident"]
           : fixedAccount ? ["Active"] : ["Active","Inactive"];
         const fixed = fixedAccount || (f==="Role" && authState.user?.role==="Admin");
         return `<label>${f}<select ${fixed?`disabled data-user-${f.toLowerCase()}`:`data-user-${f.toLowerCase()}`} required>${options.map(option=>
           `<option value="${option}" ${option===values[i]?"selected":""}>${option}</option>`).join("")}</select></label>`;
       }
-      if(key==="users" && f==="Subtype") {
-        const fixedAccount = values[1] === "Super_Admin";
-        const options = values[2] === "Admin" || values[2] === "Super Admin"
-          ? ["Administrator"]
-          : [
-              "Registration Officer","Evacuation Center Personnel","Rescue Team",
-              "Driver","Medical Personnel","Evacuee","Public User"
-            ];
-        return `<label>${f}<select data-user-subtype ${fixedAccount?"disabled":""} required>${options.map(option=>
-          `<option value="${option}" ${option===values[i]?"selected":""}>${option}</option>`).join("")}</select></label>`;
+      if(key==="users" && f==="Assigned center") {
+        return '<label>Assigned center<select data-user-subtype></select></label>';
       }
       if(f==="Barangay") {
         const fixedAccount = key==="users" && values[1] === "Super_Admin";
         const fixedAdminArea = key==="users" && authState.user?.role==="Admin";
         const fixedUserArea = key!=="users" && authState.user?.role!=="Super Admin";
         const required = key!=="users" || values[2]==="Admin" ||
-          (values[2]==="User" && values[3]!=="Public User");
+          values[2]==="Staff";
         const value = fixedAdminArea ? authState.user?.barangay || "" :
           fixedUserArea ? authState.user?.barangay || "" : values[i]??"";
         return `<label>${f}<input type="text" maxlength="70" list="barangay-options"
@@ -992,15 +942,8 @@ function edit(key,index,coordinates,personIndex) {
         : numeric ? 'type="number" min="'+(["Capacity","Members"].includes(f)?1:0)+'" step="1" max="1000000"'
         : 'type="text" maxlength="70" pattern=".*\\S.*"';
       const readonly = key==="users" && (f==="Username" || (values[1]==="Super_Admin" && f==="Name"));
-      const subtypeReadonly =
-        (authState.user?.role==="User" && authState.user?.subtype==="Evacuation Center Personnel" &&
-          key==="centers" && !["Capacity","Occupants"].includes(f)) ||
-        (authState.user?.role==="User" && authState.user?.subtype==="Driver" &&
-          key==="vehicles" && f!=="Status") ||
-        (authState.user?.role==="User" &&
-          ["Driver","Rescue Team"].includes(authState.user?.subtype) &&
-          key==="transfers" && f!=="Status");
-      return `<label>${f}<input ${readonly||subtypeReadonly?"readonly":""} ${coordinate?"":"required"} ${input} value="${escapeText(values[i]??"")}"></label>`;
+
+      return `<label>${f}<input ${readonly?"readonly":""} ${coordinate?"":"required"} ${input} value="${escapeText(values[i]??"")}"></label>`;
     }).join("")+`<div class="flex"><button type="button">Cancel</button><button class="red push">Save</button></div>`;
   form.querySelector("button").onclick = ()=>dialog.close();
   const personSelect = form.querySelector("[data-person]");
@@ -1035,24 +978,23 @@ function edit(key,index,coordinates,personIndex) {
     const roleField = form.querySelector("[data-user-role]");
     const subtypeField = form.querySelector("[data-user-subtype]");
     const barangayField = form.querySelector('input[list="barangay-options"]');
-    const updateAccountRequirements = ()=>{
-      if(!roleField || !subtypeField || !barangayField) return;
-      const options = roleField.value==="User"
-        ? [
-            "Registration Officer","Evacuation Center Personnel","Rescue Team",
-            "Driver","Medical Personnel","Evacuee","Public User"
-          ] : ["Administrator"];
-      if(subtypeField.options.length!==options.length ||
-         Array.from(subtypeField.options).some((option,index)=>option.value!==options[index])) {
-        subtypeField.innerHTML = options.map(option=>
-          `<option value="${option}">${option}</option>`).join("");
-      }
-      if(!options.includes(subtypeField.value)) subtypeField.value=options[0];
-      barangayField.required = roleField.value==="Admin" ||
-        (roleField.value==="User" && subtypeField.value!=="Public User");
+    const updateArea = ()=>{
+      const index = identities.centers.findIndex(c=>String(c.id)===subtypeField.value);
+      if(roleField.value==="Staff") barangayField.value = modules.centers[3][index]?.[1] || "";
     };
-    if(roleField) roleField.addEventListener("change",updateAccountRequirements);
-    if(subtypeField) subtypeField.addEventListener("change",updateAccountRequirements);
+    const updateAccountRequirements = ()=>{
+      const staff = roleField.value==="Staff";
+      subtypeField.closest("label").hidden = !staff;
+      subtypeField.required = staff;
+      subtypeField.innerHTML = staff ? centerChoices(values[3]) :
+        roleField.value==="Resident" ? "<option>Resident</option>" : "<option>Administrator</option>";
+      barangayField.required = roleField.value==="Admin" || staff;
+      barangayField.readOnly = roleField.value!=="Admin";
+      if(!barangayField.required) barangayField.value="";
+      updateArea();
+    };
+    roleField.onchange = updateAccountRequirements;
+    subtypeField.onchange = updateArea;
     updateAccountRequirements();
   }
   form.onsubmit = async e=>{
@@ -1096,7 +1038,7 @@ function edit(key,index,coordinates,personIndex) {
     const saved = document.createElement("p");
     saved.className="save-feedback";
     saved.setAttribute("role","status");
-    saved.textContent = key==="missing" && authState.user.subtype==="Evacuee" ? "Missing-person report submitted to your barangay." :
+    saved.textContent = authState.user.role==="Resident" ? "Report submitted." :
       key==="attendance" ? row[2]+" saved." : "Changes saved.";
     page.append(saved);
     setTimeout(()=>saved.remove(),4500);
@@ -1116,32 +1058,40 @@ function render() {
   if(activeMap) activeMap.remove();
   activeMap = null;
   cityMarkers = {};
+  updateAlertCount();
   const title = moduleTitle(current);
   let category;
-  const visibleGroups = Object.entries(canCreateAdmin()?oversightGroups:groups)
+  const navigation = {
+    "Super Admin":oversightGroups,
+    Admin:groups,
+    Staff:{CENTER:["dashboard","capacity","map"],REGISTRATION:["register","evacuees","attendance","families"]},
+    Resident:{INFORMATION:["dashboard","map","capacity","centers"],REPORTS:["incidents","missing"]}
+  };
+  const visibleGroups = Object.entries(navigation[authState.user.role] || {})
     .map(([group,ids])=>[group,ids.filter(canReadModule)])
     .filter(([,ids])=>ids.length>0);
   $("nav").innerHTML = visibleGroups.map(([group,ids])=>{
     if(ids.includes(current)) category=group;
     return "<label>"+group+"</label>"+ids.map(key=>{
-      const name = key==="map"?"Interactive Evacuation Map":moduleTitle(key), icon = uiIcon(key);
+      const labels = {map:"Center map",centers:"Evacuation centers",capacity:"Center capacity",
+        attendance:"Check-in and check-out",register:"Evacuee registration",missing:"Missing persons"};
+      const name = labels[key] || moduleTitle(key), icon = uiIcon(key);
       const selected = key===current?'class="active" aria-current="page"':"";
       return `<button data-id="${key}" ${selected}><i aria-hidden="true">${icon}</i>${name}</button>`;
     }).join("");
   }).join("");
   document.title = title+" | T.U.L.O.N.G.";
   page.innerHTML = `<div class="hero">
-    <div class="tag">${current==="dashboard"?escapeText(canCreateAdmin()?"COMMAND CENTER":authState.user.barangay||"Center information"):category}</div>
-    <h1>${title}</h1></div>`;
+    <div class="tag">${current==="dashboard"?escapeText(canCreateAdmin()?"CITY OF MALABON":authState.user.barangay||"Center information"):category}</div>
+    <h1>${title}</h1>${current==="dashboard" && canCreateAdmin()?dashboardControls():""}</div>`;
   if(current==="dashboard") {
     page.innerHTML += roleDashboard();
-  } else if(current==="capacity") page.innerHTML += cards(false)+capacity();
+  } else if(current==="capacity") page.innerHTML += centerCards()+capacity();
   else if(current==="map") page.innerHTML += mapPanel();
   else if(current==="admins") records("users");
   else if(current==="activity") {
     activityLog();
   } else if(current==="reports") {
-    page.innerHTML += cards(true)+cards(false);
     modules.reports[3] = modules.centers[3].map(([name,area,max,count])=>
       [name,area,max,count,Math.max(0,max-count),max?Math.round(count*100/max)+"%":"N/A"]);
     records(current);
@@ -1158,7 +1108,7 @@ function render() {
     if(creating) registrationForm();
     else records("evacuees");
   } else {
-    if(current==="centers") page.innerHTML += cards(false);
+    if(current==="centers") page.innerHTML += centerCards();
     records(current);
   }
   initializeCityMap();
@@ -1168,10 +1118,8 @@ async function startApplication() {
   authScreen.close();
   document.body.classList.remove("auth-pending");
   document.body.classList.add("authenticated");
-  $("#account-name").textContent = authState.user.name;
   $("#account-role").textContent = [
     authState.user.role,
-    authState.user.subtype && authState.user.role==="User" ? authState.user.subtype : "",
     authState.user.barangay || ""
   ].filter(Boolean).join(" · ");
   updateAvatar();
@@ -1190,7 +1138,7 @@ async function startApplication() {
       return;
     }
     $(".green").textContent = "Disconnected";
-    page.innerHTML = '<h2>Connect to MySQL</h2><p>Check that MySQL is running and verify <code>backend/config.php</code>. Reload after the connection is restored.</p>';
+    page.innerHTML = '<h2>Connect to MySQL</h2><p>Check that MySQL is running and verify the database settings. Reload after the connection is restored.</p>';
     return;
   }
   window.onhashchange = ()=>{dialog.close();menu(false);render();};

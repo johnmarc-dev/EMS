@@ -3,22 +3,16 @@
   box-sizing:border-box}
 body {
   margin:0;
-  font:14px Arial;
-  color:#101018;
+  font:14px Arial,sans-serif;
+  color:#090b19;
   background:#ededf2}
 aside {
   top:0;
   left:0;
   position:fixed;
   height:100%;
-  width:252px;
-  background:linear-gradient(120deg,#b50008 2%,#14151b 2.1%,#1e1e24);
-  padding:20px 14px;
   color:white;
-  overflow:auto;
   z-index:4}
-main {
-  margin-left:252px}
 button {
   font:inherit;
   color:inherit;
@@ -62,10 +56,6 @@ nav i {
 .active,.red {
   background:linear-gradient(105deg,#920006,#dc090d);
   color:white}
-header {
-  background:#ffffffaa;
-  padding:14px 3%;
-  height:65px}
 .push {
   margin-left:auto}
 .green {
@@ -73,55 +63,29 @@ header {
   background:#dfefe6;
   padding:6px 10px;
   border-radius:12px}
-section {
-  padding:0 2.5% 30px}
 /* Keep both banner layers beneath every tab's cards, lists and controls. */
 #page {isolation:isolate}
 .hero::before,.hero::after {pointer-events:none}
-.hero {
-  position:relative;
-  padding:27px 0 20px}
+.hero {position:relative;padding:clamp(18px,2vw,30px) 0 18px}
+
 h1 {
-  font-size:clamp(30px,3.4vw,54px);
-  margin:5px 0;
   letter-spacing:-1.5px}
 .tag {
-  color:#ab0006;
   font-weight:bold;
   letter-spacing:.5px}
 .cards,.grid,.stack {
   display:grid;
-  gap:15px}
-.cards {
-  grid-template-columns:repeat(4,1fr)}
+  gap:var(--gap)}
 article,.panel {
-  background:#fcfcfe;
-  box-shadow:0 2px 7px #18182420;
   border:1px solid #dcdce0;
   border-radius:14px;
   overflow:hidden}
 article {
-  padding:16px 12px;
-  font-weight:bold;
-  font-size:13px}
-article:first-child,article:last-child {
-  background:#fde7ea}
+  font-weight:bold}
+
 article strong {
-  display:block;
-  font-size:28px;
-  margin-top:6px}
-.grid {
-  grid-template-columns:1.85fr 1fr;
-  margin:16px 0}
-.map {
-  display:flex;
-  flex-direction:column}
-.map canvas {
-  width:100%;
-  height:100%;
-  min-height:340px;
-  object-fit:contain;
-  flex:1}
+  display:block}
+
 h3 {
   margin:0;
   padding:14px 16px;
@@ -184,20 +148,18 @@ td,th {
   color:#a10009}
 
 .brand small {color: white}
-body {font-family: "Segoe UI", Arial, sans-serif}
 aside {scrollbar-width:thin; scrollbar-color:#585860 transparent}
-nav {padding-bottom:32px}
 nav button:hover {background-color:#34343f}
 nav button {margin-bottom:2px}
 nav i {font-style:normal}
 .panel, .stack, main, article {min-width:0}
-.grid {grid-template-columns:minmax(0,1.85fr) minmax(310px,1fr)}
-.map canvas {height:auto;flex:none;min-height:0}
-.map {background:#fcfcfe}
-.map p {padding:0 16px;font-size:12px;color:#595965}
-#alerts {background:#fde2e6;color:#a20008;font-weight:700}
 .toolbar {display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px}
-.toolbar input {flex:1;min-width:120px}
+.toolbar input {flex:1;min-width:0}
+#report-status {width:auto;min-height:42px;cursor:pointer}
+@media(max-width:600px) {
+  .toolbar:has(#report-status) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .toolbar:has(#report-status) > * {min-width:0;padding-inline:6px}
+}
 input,select {border:1px solid #c9c9d1;border-radius:7px;padding:11px;font:inherit;width:100%}
 dialog {border:none;border-radius:15px;width:min(440px,92vw);padding:24px;color:inherit}
 dialog::backdrop {background:#10101888}
@@ -208,11 +170,9 @@ td {max-width:260px;overflow-wrap:anywhere}
 th {background:#f6f6fa;font-size:13px}
 td button {color:#ab0006;font-weight:600}
 tr:hover {background:#fff7f8}
-.cards {margin-bottom:16px}
-.hero small {color:#555561}
 .hero + .note {margin:0 0 12px;padding:10px 14px;background:#fff;border-radius:10px;line-height:1.5}
 /* Dashboard artwork and layout */
-body {font-family:Arial,sans-serif;color:#090b19}
+
 main {background:linear-gradient(150deg,#fff4,transparent 42%),#ededf2;min-height:100vh;overflow:visible}
 .sprite {display:inline-flex;align-items:center;justify-content:center;flex:none;width:28px;height:28px;border-radius:5px}
 .location {width:23px;font-style:normal}
@@ -220,9 +180,6 @@ main {background:linear-gradient(150deg,#fff4,transparent 42%),#ededf2;min-heigh
 .account {display:flex;align-items:center;gap:11px;color:inherit;text-decoration:none;font-weight:bold}
 .account i {background:#f3d9dc;color:#950006;width:37px;height:37px;border-radius:50%;font-style:normal}
 .account-identity {display:grid;line-height:1.2}
-.account-role {font-size:10px;font-weight:400}
-.chart:before {content:"▥"}
-.pin:before {content:"⌖"}
 header {border-bottom:1px solid #d5d6dc;background:linear-gradient(145deg,#eeeef2 52%,#e7e8ec 52%,#f9f9fa 76%,#dadbe0)}
 header .green {font-size:12px;font-weight:bold;border-radius:20px;white-space:nowrap}
 aside {display:flex;flex-direction:column;padding-bottom:0;background:linear-gradient(114deg,#890008 0,#b20006 41px,transparent 42px),linear-gradient(130deg,#121319,#1c1d23)}
@@ -230,17 +187,11 @@ nav {min-height:0;overflow:auto;scrollbar-width:thin;flex:1}
 nav button[data-id] i {line-height:28px}
 .tag {display:flex;align-items:center;gap:12px;color:#b50005}
 .tag:after {content:"";width:108px;height:2px;background:linear-gradient(90deg,#bf0000,transparent)}
-.cards {gap:12px}
 article,.panel {border-color:#cccdd4;box-shadow:0 3px 6px #11122424;background:linear-gradient(120deg,#fff,#f6f6fa)}
 article {position:relative;letter-spacing:-.35px}
 article:after {content:"↗";position:absolute;right:15px;bottom:13px;font-size:23px;color:#93949e}
 article:first-child:after {color:#d00}
 article:first-child,article:last-child {background:linear-gradient(115deg,#ffe8eb,#fae3e7);border-color:#dfbec2}
-.map {align-self:start}
-.map h3 {padding:8px 14px;border-bottom:1px solid #ddd}
-.map a {padding:8px 14px;border:1px solid #cccdd3;box-shadow:0 2px 5px #1112;text-decoration:none;border-radius:10px;font-size:13px}
-.stack {gap:12px}
-.feed h3 {padding:13px 16px}
 .feed h3 button {margin-left:auto;font-size:14px;text-decoration:underline;padding:0;font-weight:400}
 .feed h3 span {color:#59c477;font-size:14px}
 .feed .row {margin:0 15px;padding:10px 4px;letter-spacing:-.3px}
@@ -254,10 +205,9 @@ article:first-child,article:last-child {background:linear-gradient(115deg,#ffe8e
 .more.red {width:calc(100% - 28px);padding:10px;color:white;font-size:14px}
 .capacity h3 {padding:10px 15px}
 .capacity a {color:#aa0005;text-decoration:none;font-size:13px}
-.capacity .row {padding:6px 20px}
 .capacity .row b {font-weight:400;overflow-wrap:anywhere}
 .bar {height:15px}
-.note {font-size:12px}
+.note {font-size:12px;margin:8px 0 0}
 
 /* One shared frame for every screen */
 :root {
@@ -272,7 +222,6 @@ aside {
   overflow:auto;
 }
 .brand {padding:8px;gap:10px;letter-spacing:0;font-size:clamp(18px,1.55vw,24px)}
-.brand-mark {display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:12px;background:linear-gradient(145deg,#db1018,#870008);color:white;font-weight:bold}
 .brand small {font-size:.72em}
 nav {flex:1 0 100px;padding-bottom:14px;overscroll-behavior:contain}
 nav label {font-weight:bold;margin:18px 8px 9px;color:#aaaab5}
@@ -288,7 +237,6 @@ main {margin-left:var(--rail);overflow:visible}
 header {padding:0 var(--space);height:clamp(56px,6.6vh,72px);gap:14px}
 .account {margin-left:8px}
 section {max-width:1500px;margin:auto;padding:0 var(--space) 12px}
-.hero {padding:clamp(16px,2.5vh,28px) 0 14px}
 .hero::after {
   content:"";position:absolute;right:calc(-1 * var(--space));bottom:0;
   width:14%;height:145%;z-index:-1;
@@ -296,7 +244,6 @@ section {max-width:1500px;margin:auto;padding:0 var(--space) 12px}
   clip-path:polygon(100% 0,100% 100%,0 100%);
 }
 h1 {margin:5px 0 0;font-size:clamp(29px,3.4vw,52px);line-height:1.1;overflow-wrap:anywhere}
-.cards,.grid,.stack {gap:var(--gap)}
 .cards {grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:var(--gap)}
 article {padding:15px;gap:14px;font-size:clamp(13px,.96vw,16px)}
 .card-symbol {display:grid;place-items:center;flex:none;width:42px;height:42px;border-radius:50%;background:#f5c7cb;color:#a40008;font-size:21px}
@@ -304,9 +251,6 @@ article div {min-width:0;overflow-wrap:anywhere}
 article strong {margin-top:4px;font-size:clamp(24px,2.15vw,34px)}
 .grid {grid-template-columns:minmax(0,1.87fr) minmax(326px,1fr);margin:0 0 var(--gap);align-items:start}
 .stack {grid-template-columns:minmax(0,1fr)}
-.map {width:100%;max-width:1100px;margin-inline:auto}
-.grid .map {max-width:none}
-.map canvas {display:block;width:100%;height:auto;max-height:none}
 h3 {flex-wrap:wrap;letter-spacing:-.35px}
 .feed .row {min-width:0}
 .feed .row>div {overflow-wrap:anywhere}
@@ -319,10 +263,8 @@ h3 {flex-wrap:wrap;letter-spacing:-.35px}
 }
 .capacity .row b {width:auto}
 .capacity .row span {justify-self:center}
-.note {margin:8px 0 0}
 dialog {max-height:90dvh;overflow:auto;overscroll-behavior:contain}
 dialog h2 {overflow-wrap:anywhere}
-.toolbar input {min-width:0}
 th,td {padding:clamp(10px,1.1vw,18px)}
 td {overflow-wrap:anywhere}
 @media(max-width:1250px) {
@@ -338,12 +280,10 @@ td {overflow-wrap:anywhere}
 @media(min-width:1000px) and (max-height:950px) {
   :root {--gap:10px}
   header {height:54px}
-  .hero {padding:12px 0}
   h1 {font-size:36px}
   article {padding-block:9px}
   article strong {font-size:26px}
-  .grid .map canvas {max-height:46vh;object-fit:contain;background:#e3e7eb}
-  .feed h3,.capacity h3,.map h3 {padding:6px 12px}
+  .feed h3,.capacity h3 {padding:6px 12px}
   .feed .row {padding-block:6px;font-size:14px}
   .feed small {font-size:12px}
   .activity h3 {margin:0}
@@ -359,7 +299,6 @@ td {overflow-wrap:anywhere}
 @media(min-width:1000px) and (max-height:800px) {
   :root {--gap:8px}
   header {height:48px}
-  .hero {padding:8px 0}
   h1 {font-size:30px;margin-top:2px}
   article {padding-block:7px}
   article strong {font-size:23px;margin-top:2px}
@@ -367,15 +306,12 @@ td {overflow-wrap:anywhere}
   .activity .row {padding-block:3px}
   .row small {margin-top:1px}
   .capacity .row {padding-block:3px}
-  .grid .map canvas {max-height:38vh}
 }
 @media(max-width:999px) {
   header .wide:first-of-type {display:none}
   .cards {grid-template-columns:repeat(2,minmax(0,1fr))}
   .grid {grid-template-columns:minmax(0,1fr)}
   .stack {grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
-  .grid .map canvas {max-height:none}
-  .map {max-width:900px}
   .feed h3 {padding-inline:12px}
 }
 @media(max-width:1099px) {
@@ -387,7 +323,6 @@ td {overflow-wrap:anywhere}
   .menu {display:block;font-size:20px;padding:8px}
   #close {margin-left:auto}
   header {gap:8px}
-  .hero::after {height:100%}
 }
 @media(max-width:700px) {
   header .wide {display:none}
@@ -395,8 +330,6 @@ td {overflow-wrap:anywhere}
   .capacity .row {grid-template-columns:minmax(0,1fr) auto auto;gap:7px 12px;padding:10px 12px}
   .capacity .bar {grid-row:2;grid-column:1/-1;height:9px}
   .capacity h3 {padding:10px}
-  .map h3 {padding:8px;gap:4px}
-  .map a {font-size:11px;padding:7px}
   .toolbar {gap:8px;padding:10px}
   input,select {font-size:16px}
   .scroll table,.scroll tbody,.scroll tr {display:block}
@@ -429,8 +362,6 @@ td {overflow-wrap:anywhere}
 }
 
 @media(min-width:1000px) and (min-height:951px) {
-  .grid .map canvas {max-height:45vh;background:#e3e7eb}
-  .hero {padding-block:16px}
   .feed .row {padding-block:7px}
   .activity .row {padding-block:5px}
   .capacity .row {padding-block:5px}
@@ -438,7 +369,7 @@ td {overflow-wrap:anywhere}
 }
 @media(min-width:1000px) and (max-height:780px) {
   .feed h3 {padding-block:4px;font-size:16px}
-  .feed .row {padding-block:3px}
+  .feed .row {padding-block:3px;line-height:1.04}
   .activity .row {padding-block:2px}
   .capacity h3 {padding-block:2px}
   .capacity .row {padding-block:2px}
@@ -446,9 +377,7 @@ td {overflow-wrap:anywhere}
   .more,.urgent .more {margin-block:2px 4px}
   .note {margin-top:4px;font-size:11px}
   section {padding-bottom:2px}
-  .hero {padding-block:5px}
   article {padding-block:5px}
-  .feed .row {line-height:1.04}
   .grid {margin-bottom:6px}
 }
 
@@ -507,7 +436,6 @@ button:disabled {opacity:.6;cursor:wait}
 .map-center-info {flex:1;min-width:0}
 .map-center-info b {display:block;overflow-wrap:anywhere}
 .map-center-info small {margin-top:4px;line-height:1.35}
-.map-pin {color:#b00008;font-size:21px}
 .map-status {font-size:11px;color:#168142;white-space:nowrap}
 .map-status.near {color:#a65d00}
 .map-status.full {color:#b00008}
@@ -553,10 +481,8 @@ body.auth-pending #sidebar,body.auth-pending main,body.auth-pending #shade {disp
 .auth-submit {width:100%;margin:0;padding:12px}
 .auth-switch {margin:10px 0 0;text-align:center;color:#61616d}
 .auth-switch button {padding:4px;color:#a00008;text-decoration:underline;font-weight:bold}
-.logout {padding:8px 10px;color:#920006;font-weight:600}
 @media(max-width:700px) {
   .auth-card h1 {font-size:28px}
-  .logout {font-size:12px;padding:7px 5px}
 }
 .auth-switch summary {cursor:pointer;color:#a00008;font-weight:bold;text-decoration:underline}
 
@@ -589,8 +515,6 @@ body.auth-pending #sidebar,body.auth-pending main,body.auth-pending #shade {disp
 .role-cards span {font-weight:600;font-size:14px;line-height:1.35;padding-right:20px;overflow-wrap:anywhere}
 .role-cards strong {font-size:clamp(26px,2.3vw,36px);line-height:1.1;font-variant-numeric:tabular-nums}
 .role-cards i {position:absolute;right:14px;top:14px;font:20px Arial;color:#9e0614}
-.role-cards > :first-child {background:linear-gradient(115deg,#930412,#c20c21);color:white;border-color:#a40917}
-.role-cards > :first-child i {color:white}
 .role-cards a:hover,.role-cards a:focus-visible {box-shadow:0 0 0 2px #b50519}
 .role-actions {display:flex;flex-wrap:wrap;gap:9px;margin:0 0 var(--gap)}
 .role-actions a,.role-summary a {display:inline-flex;align-items:center;justify-content:center;
@@ -605,18 +529,13 @@ body.auth-pending #sidebar,body.auth-pending main,body.auth-pending #shade {disp
 .role-summary b {background:#f6e8ea;color:#860513;padding:5px 10px;border-radius:8px}
 .role-summary a:hover {text-decoration:underline}
 @media(max-width:650px){
-  .role-cards > * {padding:13px;gap:8px}
   .role-cards span {font-size:13px;padding-right:15px}
   .role-cards i {right:9px;top:10px;font-size:17px}
   .role-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
   .role-actions a {padding:8px;font-size:13px}
 }
 
-.role-cards button[data-medical-summary] {text-align:left;align-items:stretch}
-.role-cards button[data-medical-summary]:is(:hover,:focus-visible) {box-shadow:0 0 0 2px #b50519}
-.medical-total {font-size:20px;font-weight:bold;color:#930412}
-
-.map-pin {display:grid;place-items:center;flex:none;width:28px;height:28px;border-radius:50%;background:#f7e5e8;font-size:14px;font-weight:bold}
+.map-pin {color:#b00008;display:grid;place-items:center;flex:none;width:28px;height:28px;border-radius:50%;background:#f7e5e8;font-size:14px;font-weight:bold}
 .center-marker span {display:grid;place-items:center;width:32px;height:32px;background:white;border:4px solid var(--pin-color);
   border-radius:50%;color:#202232;font:bold 14px Arial;box-shadow:0 1px 5px #0005}
 .center-marker span::after {content:"";position:absolute;bottom:0;border:8px solid transparent;border-top:12px solid var(--pin-color);border-bottom:0;z-index:-1}
@@ -668,7 +587,6 @@ header .account i {background:#14151b;color:white}
 header #alerts {position:relative;background:none;color:#11131e}
 #alert-count {position:absolute;right:0;top:0;background:#be0009;border-radius:16px;padding:2px 5px;font-size:11px;color:white}
 header .green:before {content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:currentColor;margin-right:6px}
-.hero {padding:clamp(18px,2vw,30px) 0 18px}
 .hero:before {content:"";position:absolute;inset:0 calc(-1 * var(--space)) -45px 15%;background:url(../assets/civic.png) right 43% / 80% auto no-repeat;mix-blend-mode:multiply;opacity:.41;mask-image:linear-gradient(90deg,transparent 14%,black 56%,#0009);z-index:-2}
 .hero:after {bottom:-46px;height:calc(100% + 46px)}
 .hero h1 {font-weight:750;max-width:88%}
@@ -749,13 +667,14 @@ header .green:before {content:"";display:inline-block;width:8px;height:8px;borde
   .hero:after {width:18%;height:calc(100% + 92px)}
   .role-cards {gap:12px}
   #page .role-cards > * {min-height:90px;padding:13px 9px 13px 19px;column-gap:20px}
-  #page .role-cards span {font-size:15px;letter-spacing:-.35px}
+  #page .role-cards span {font-size:15px;letter-spacing:-.35px;text-wrap:balance}
   #page .role-cards strong {font-size:32px;font-weight:750}
   #page .role-cards i {font-size:24px;bottom:14px}
   #page .role-cards > :not(:first-child) i {color:#91939e}
   .metric-icon {box-shadow:0 0 0 7px #ef001320,0 4px 12px #af021655}
   .metric-icon svg {stroke-width:2.4}
-  .grid .city-map {min-height:clamp(375px,41vh,485px)}
+  .grid .map-panel {align-self:start;width:100%}
+  .grid .city-map {height:41vh;min-height:clamp(375px,41vh,485px);max-height:485px}
   .grid .map-heading h2,.feed h3,.capacity h3 {font-size:19px;letter-spacing:-.4px}
   .grid .map-heading {padding:8px 14px}
   .grid .map-heading a {box-shadow:0 2px 5px #13142124}
@@ -764,13 +683,12 @@ header .green:before {content:"";display:inline-block;width:8px;height:8px;borde
   .stack .urgent .row {padding:9px 4px;font-size:16px}
   .stack .urgent small {font-size:14px}
   .stack .activity .row {padding:5px 2px;font-size:14px}
+  .grid .feed.activity .row {padding-block:4px}
   .stack .activity small {font-size:13px}
   .stack .feed small {margin-top:0}
   .stack .feed time {font-size:13px}
-  .capacity .row {min-height:36px}
+  .capacity .row {min-height:36px;padding-block:5px}
   .capacity .row b {font-weight:600}
   .capacity .bar {height:14px}
   .grid + .capacity {margin-bottom:28px}
 }
-
-@media(min-width:1251px){.grid .map-panel {align-self:start;width:100%}.grid .city-map {height:41vh;max-height:485px}.grid .feed.activity .row {padding-block:4px}.capacity .row {padding-block:5px}.role-cards span {text-wrap:balance}}

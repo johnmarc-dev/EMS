@@ -402,3 +402,9 @@ UPDATE `missing` m
 JOIN `people` p ON p.id=m.person_id
 SET m.barangay_id=p.barangay_id
 WHERE m.barangay_id IS NULL AND p.barangay_id IS NOT NULL;
+
+-- Staff assignments use the center ID in the former subtype field.
+-- Do not infer a center from a barangay, which can have multiple centers.
+UPDATE users SET role='Resident', subtype='Resident', barangay_id=NULL, revision=revision+1
+WHERE role='User' AND subtype IN ('Public User','Evacuee');
+UPDATE users SET role='Staff', subtype='0', revision=revision+1 WHERE role='User';

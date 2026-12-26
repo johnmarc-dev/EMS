@@ -209,12 +209,7 @@ function barangayIdFor(PDO $db, string $name): int {
     return (int)$db->lastInsertId();
 }
 
-function validSubtype(string $subtype): bool {
-    return in_array($subtype, [
-        'Registration Officer','Evacuation Center Personnel','Rescue Team',
-        'Driver','Medical Personnel','Evacuee','Public User'
-    ], true);
-}
+
 
 try {
     $config = require __DIR__ . '/settings.php';
@@ -336,7 +331,7 @@ try {
     if ($request['action'] === 'createUser') {
         $actor = currentSessionUser($db);
         if (!$actor || !in_array($actor['role'], ['Super Admin','Admin'], true)) {
-            authRespond(403, ['error'=>'Only an Admin or Super Admin can create operational User accounts.']);
+            authRespond(403, ['error'=>'Only an Admin or Super Admin can create operational Staff accounts.']);
         }
         $name = trim(is_string($request['name'] ?? null) ? $request['name'] : '');
         $username = trim(is_string($request['username'] ?? null) ? $request['username'] : '');
@@ -345,32 +340,22 @@ try {
         $subtype = is_string($request['subtype'] ?? null) ? $request['subtype'] : '';
         $barangay = trim(is_string($request['barangay'] ?? null) ? $request['barangay'] : '');
         if (!preg_match('/^.{1,70}$/usD', $name) || strpos($name, chr(0)) !== false) {
-            throw new AuthInputError('Enter the User name (up to 70 characters).');
+            throw new AuthInputError('Enter the full name (up to 70 characters).');
         }
         if (!preg_match('/^[A-Za-z0-9._-]{3,32}$/D', $username) ||
             strcasecmp($username, 'Super_Admin') === 0) {
             throw new AuthInputError('Enter a valid, non-reserved username.');
         }
-        if (!validSubtype($subtype)) {
-            throw new AuthInputError('Choose a valid User subtype.');
+        // Staff subtype stores the stable center ID, independent of center renames.
+        if (!ctype_digit($subtype)) throw new AuthInputError('Select a center.');
+        $center = $db->prepare('SELECT b.id,b.name FROM centers c JOIN barangays b ON b.id=c.barangay_id WHERE c.id=?');
+        $center->execute([$subtype]);
+        $assignment = $center->fetch(PDO::FETCH_ASSOC);
+        if (!$assignment || ($actor['role'] === 'Admin' && (int)$assignment['id'] !== (int)$actor['barangay_id'])) {
+            throw new AuthInputError('Choose a center in your barangay.');
         }
-        if ($actor['role'] === 'Admin') {
-            $barangayId = (int)$actor['barangay_id'];
-            $barangay = $actor['barangay'];
-            if ($barangayId < 1 || !in_array($subtype, [
-                'Registration Officer','Evacuation Center Personnel','Rescue Team',
-                'Driver','Medical Personnel','Evacuee','Public User'
-            ], true)) {
-                authRespond(403, ['error'=>'Your Admin account must have an assigned barangay.']);
-            }
-        } elseif ($subtype !== 'Public User' || $barangay !== '') {
-            if (!preg_match('/^.{1,70}$/usD', $barangay) || strpos($barangay, chr(0)) !== false) {
-                throw new AuthInputError('Enter the User’s assigned barangay.');
-            }
-            $barangayId = null;
-        } else {
-            $barangayId = null;
-        }
+        $barangayId = (int)$assignment['id'];
+        $barangay = $assignment['name'];
         validateNewPassword($password);
         if (!hash_equals($password, $confirmation)) {
             throw new AuthInputError('Passwords do not match.');
@@ -382,17 +367,15 @@ try {
             $db->rollBack();
             throw new AuthInputError('That username is already registered.', 409);
         }
-        if ($actor['role'] === 'Super Admin' && $barangay !== '') {
-            $barangayId = barangayIdFor($db,$barangay);
-        }
+
         $db->prepare(
             "INSERT INTO users (name,role,subtype,barangay_id,status)
-             VALUES (?,'User',?,?,'Active')"
+             VALUES (?,'Staff',?,?,'Active')"
         )->execute([$name,$subtype,$barangayId]);
         $userId = (int)$db->lastInsertId();
         $db->prepare('INSERT INTO accounts (user_id,username,password_hash) VALUES (?,?,?)')
            ->execute([$userId,$username,hashNewPassword($password)]);
-        recordActivity($db,$actor,'users',$userId,'User account created','Created User account #'.$userId);
+        recordActivity($db,$actor,'users',$userId,'Staff account created','Created Staff account #'.$userId);
         $db->commit();
         authRespond(201, [
             'account'=>[
@@ -400,7 +383,7 @@ try {
                 'revision'=>1,
                 'name'=>$name,
                 'username'=>$username,
-                'role'=>'User',
+                'role'=>'Staff',
                 'subtype'=>$subtype,
                 'barangay'=>$barangay,
                 'status'=>'Active'
@@ -437,12 +420,12 @@ try {
         }
         $db->prepare(
             "INSERT INTO users (name,role,subtype,status)
-             VALUES (?,'User','Public User','Active')"
+             VALUES (?,'Resident','Resident','Active')"
         )->execute([$name]);
         $userId = (int)$db->lastInsertId();
         $db->prepare('INSERT INTO accounts (user_id,username,password_hash) VALUES (?,?,?)')
            ->execute([$userId,$username,$hash]);
-        recordActivity($db,['username'=>$username,'role'=>'User','subtype'=>'Public User'],
+        recordActivity($db,['username'=>$username,'role'=>'Resident','subtype'=>'Resident'],
             'users',$userId,'Self-registration','Registered public account #'.$userId);
         $db->commit();
         $user = establishSession([
@@ -450,16 +433,16 @@ try {
             'password_hash'=>$hash,
             'name'=>$name,
             'username'=>$username,
-            'role'=>'User',
-            'subtype'=>'Public User',
+            'role'=>'Resident',
+            'subtype'=>'Resident',
             'barangay_id'=>null,
             'barangay'=>null
         ]);
         authRespond(201, [
             'authenticated'=>true,
             'user'=>[
-                'name'=>$name,'username'=>$username,'role'=>'User',
-                'subtype'=>'Public User','barangay'=>null
+                'name'=>$name,'username'=>$username,'role'=>'Resident',
+                'subtype'=>'Resident','barangay'=>null
             ],
             'csrfToken'=>$user['csrfToken']
         ]);

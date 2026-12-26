@@ -112,21 +112,24 @@ async function pollUpdates() {
     if(response.status===401 || (result.viewer && (result.viewer!==user.username || JSON.stringify(result.access)!==JSON.stringify([user.role,user.subtype,user.barangay])))) return location.reload();
     if(!response.ok) throw new Error();
     $(".green").textContent="System online";
+    lastChecked = new Date();
+    if($("#city-time")) $("#city-time").textContent = checkTime();
     if(result.unchanged) return;
     const oldCenters=JSON.stringify(modules.centers[3]);
     const mapView=activeMap && {center:activeMap.getCenter(),zoom:activeMap.getZoom(),
       marker:Object.keys(cityMarkers).find(i=>cityMarkers[i].isPopupOpen())};
     const selectedId=mapView?.marker!=null ? identities.centers[mapView.marker].id : null;
     const search=page.querySelector(".toolbar input[type=search]");
+    const status=page.querySelector("#report-status")?.value;
     const scroll=window.scrollY;
     applySnapshot(result);
     if(screen==="activity") return refreshActivityTable(activityEntries);
     if(oldCenters===JSON.stringify(modules.centers[3])) {
       if(screen==="map" || screen==="capacity") return;
-      if(screen==="dashboard") {
+      if(screen==="dashboard" && !canCreateAdmin()) {
         const fresh=document.createElement("div");
         fresh.innerHTML=roleDashboard();
-        for(const selector of [".role-cards",".role-summary",".feed.activity"]) {
+        for(const selector of [".role-cards",".role-summary"]) {
           const replacement=fresh.querySelector(selector);
           if(replacement) page.querySelector(selector)?.replaceWith(replacement);
         }
@@ -141,6 +144,7 @@ async function pollUpdates() {
     }
     if(search) {
       const next=page.querySelector(".toolbar input[type=search]");
+      if(status) page.querySelector("#report-status").value=status;
       next.value=search.value;
       next.oninput();
     }

@@ -35,32 +35,14 @@ demo host. New accounts use
 a 12-character-minimum password and are stored in the separate accounts table
 with a password hash; the users table remains the directory. Remember me keeps
 the current browser signed in for up to 30 days using a revocable token.
-Accounts use three roles. Super Admin has system-wide oversight, manages all
-accounts and creates barangay-scoped Admin accounts. The single Super_Admin
-account is created on first use and cannot be demoted or disabled. Admins manage
-operational records and User accounts only within their assigned barangay.
-Super Admin can create and update citywide operational records, including medical
-cases, and review saved changes in the Activity Log. Barangay Management lists
-coverage and active admins. Add an Admin with a new barangay name to create it.
-Admin Accounts and User Management separate the account lists. Reports show
-current capacity and occupancy citywide or within the Admin's barangay.
-User access is limited by subtype and assigned barangay:
-Registration Officer (evacuees, families and attendance); Evacuation Center
-Personnel (centers, operations and supplies); Rescue Team (teams, routes,
-incidents and transfers); Driver (vehicles, routes and transfers); Medical
-Personnel (medical assistance); Evacuee (centers, incident and missing-person
-reporting); or Public User (center information only). Evacuees can submit
-missing-person reports but cannot view them. Medical case details are available to
-Super Admin citywide and to Admins and Medical Personnel in their barangay. Users without an assigned barangay can only
-access public center information.
-Center Personnel can change capacity and occupancy but not center identity.
-Drivers can update vehicle status; Drivers and Rescue Teams can update transfer
-status. Evacuees and Rescue Teams can submit incident reports but cannot edit
-existing reports. Operational records are scoped by barangay and subtype;
-individual assignment of each record to a specific User account is not yet
-modeled.
-Open registration remains enabled; registration creates unassigned Public User
-accounts. Super_Admin can assign User subtype and barangay in User Management.
+Run database/tulong.sql before upgrading existing installations.
+Super Admin manages all barangays, accounts, operations and activity logs.
+Admin manages operations and Staff accounts within one barangay.
+Staff register evacuees, record attendance and monitor their assigned center.
+After migration, edit each former operational account and select its center.
+The legacy subtype field stores the center ID for Staff. Zero means unassigned.
+Residents sign up online, view maps and capacity alerts, and submit private
+incident and missing-person reports to an existing barangay.
 Super_Admin can create Admin accounts and assign their barangay. Any additional
 Super Admin accounts are demoted to Admin on app startup. Keep Apache off public
 networks and only register accounts you trust.

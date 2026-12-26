@@ -43,35 +43,20 @@ function readableModulesForActor(array $actor): array {
     if (in_array($actor['role'], ['Super Admin','Admin'], true)) {
         return array_merge($operationalModules, ['users']);
     }
-    if ($actor['role'] !== 'User') {
-        return [];
-    }
-    $modulesBySubtype = [
-        'Registration Officer'=>['centers','evacuees','families','attendance'],
-        'Evacuation Center Personnel'=>['centers','operations','supplies'],
-        'Rescue Team'=>['centers','teams','routes','incidents','transfers'],
-        'Driver'=>['centers','vehicles','routes','transfers'],
-        'Medical Personnel'=>['centers','medical'],
-        'Evacuee'=>['centers','incidents','missing'],
-        'Public User'=>['centers']
-    ];
-    return $modulesBySubtype[$actor['subtype']] ?? ['centers'];
+    return match ($actor['role']) {
+        'Staff'=>['centers','evacuees','families','attendance'],
+        'Resident'=>['centers','incidents','missing'],
+        default=>[]
+    };
 }
 
 function writableModulesForActor(array $actor): array {
-    if ($actor['role'] !== 'User') {
-        return readableModulesForActor($actor);
-    }
-    $modulesBySubtype = [
-        'Registration Officer'=>['evacuees','families','attendance'],
-        'Evacuation Center Personnel'=>['centers','operations','supplies'],
-        'Rescue Team'=>['incidents','transfers'],
-        'Driver'=>['vehicles','transfers'],
-        'Medical Personnel'=>['medical'],
-        'Evacuee'=>['incidents','missing'],
-        'Public User'=>[]
-    ];
-    return $modulesBySubtype[$actor['subtype']] ?? [];
+    return match ($actor['role']) {
+        'Staff'=>['evacuees','families','attendance'],
+        'Resident'=>['incidents','missing'],
+        'Super Admin','Admin'=>readableModulesForActor($actor),
+        default=>[]
+    };
 }
 
 function actorBarangayId(array $actor): ?int {
@@ -79,27 +64,6 @@ function actorBarangayId(array $actor): ?int {
         ? null : (int)$actor['barangay_id'];
 }
 
-function canCreateRecord(array $actor, string $key): bool {
-    if ($actor['role'] !== 'User') {
-        return true;
-    }
-    $creatable = [
-        'Registration Officer'=>['evacuees','families','attendance'],
-        'Evacuation Center Personnel'=>['operations','supplies'],
-        'Rescue Team'=>['incidents'],
-        'Driver'=>[],
-        'Medical Personnel'=>['medical'],
-        'Evacuee'=>['incidents','missing'],
-        'Public User'=>[]
-    ];
-    return in_array($key,$creatable[$actor['subtype']] ?? [],true);
-}
-
-function sameCoordinate(mixed $input, mixed $stored): bool {
-    return $input === null
-        ? $stored === null
-        : $stored !== null && (float)$input === (float)$stored;
-}
 
 function recordScope(string $key, array $actor): array {
     $sources = [
@@ -132,9 +96,13 @@ function recordScope(string $key, array $actor): array {
     if ($key === 'transfers') {
         return ['from'=>$from,'id'=>$id,'condition'=>" AND $predicate",'values'=>[$areaId,$areaId]];
     }
+    if ($actor['role'] === 'Staff') {
+        return ['from'=>$from,'id'=>$id,'condition'=>' AND c.barangay_id=? AND c.id=?',
+            'values'=>[$areaId,(int)$actor['subtype']]];
+    }
     $condition = " AND $predicate";
     if ($key === 'users') {
-        $condition .= " AND u.role='User'";
+        $condition .= " AND u.role='Staff'";
     }
     return ['from'=>$from,'id'=>$id,'condition'=>$condition,'values'=>[$areaId]];
 }
@@ -186,14 +154,11 @@ function validateRow(string $key, mixed $row, array $tables): array {
         }
     } elseif ($key === 'users') {
         if (!preg_match('/^[A-Za-z0-9._-]{3,32}$/D', $row[1]) ||
-            !in_array($row[2], ['Super Admin','Admin','User'], true) ||
-            !in_array($row[3], [
-                'Administrator','Registration Officer','Evacuation Center Personnel',
-                'Rescue Team','Driver','Medical Personnel','Evacuee','Public User'
-            ], true) || !in_array($row[5], ['Active','Inactive'], true) ||
-            ($row[2] !== 'User' && $row[3] !== 'Administrator') ||
-            ($row[2] === 'User' && $row[3] === 'Administrator')) {
-            throw new InvalidRecord('Choose a valid account username, role, subtype and status.');
+            !in_array($row[2], ['Super Admin','Admin','Staff','Resident'], true) ||
+            !in_array($row[5], ['Active','Inactive'], true) ||
+            ($row[2] === 'Staff' ? !ctype_digit($row[3]) :
+                $row[3] !== ($row[2] === 'Resident' ? 'Resident' : 'Administrator'))) {
+            throw new InvalidRecord('Check the account role, center and status.');
         }
     }
     return $row;
@@ -210,6 +175,13 @@ function lookupId(PDO $db, string $table, string $name): int {
 }
 
 function scopedBarangayId(PDO $db, string $name, array $actor): int {
+    if ($actor['role'] === 'Resident') {
+        $query = $db->prepare('SELECT id FROM barangays WHERE name=?');
+        $query->execute([$name]);
+        $id = $query->fetchColumn();
+        if (!$id) throw new InvalidRecord('Choose an existing barangay.');
+        return (int)$id;
+    }
     $actorAreaId = actorBarangayId($actor);
     if ($actor['role'] !== 'Super Admin' &&
         (!$actorAreaId || strcasecmp($name, (string)$actor['barangay']) !== 0)) {
@@ -221,6 +193,10 @@ function scopedBarangayId(PDO $db, string $name, array $actor): int {
 function centerId(PDO $db, string $name, array $actor): int {
     $sql = 'SELECT id FROM centers WHERE center=?';
     $values = [$name];
+    if ($actor['role'] === 'Staff') {
+        $sql .= ' AND id=?';
+        $values[] = (int)$actor['subtype'];
+    }
     if ($actor['role'] !== 'Super Admin') {
         $areaId = actorBarangayId($actor);
         if (!$areaId) {
@@ -352,8 +328,8 @@ function storageValues(PDO $db, string $key, array $row, ?int $personId, array $
             ];
         case 'users':
             if ($actor['role'] === 'Admin') {
-                if ($row[2] !== 'User' || !$actor['barangay_id']) {
-                    throw new InvalidRecord('Admins can only manage User accounts in their assigned barangay.');
+                if ($row[2] !== 'Staff' || !$actor['barangay_id']) {
+                    throw new InvalidRecord('Admins can only manage Staff accounts in their assigned barangay.');
                 }
                 $barangayId = (int)$actor['barangay_id'];
             } elseif ($row[2] === 'Super Admin') {
@@ -367,8 +343,10 @@ function storageValues(PDO $db, string $key, array $row, ?int $personId, array $
             if ($row[2] === 'Admin' && !$barangayId) {
                 throw new InvalidRecord('Assign every Admin account to a barangay.');
             }
-            if ($row[2] === 'User' && $row[3] !== 'Public User' && $row[4] === '') {
-                throw new InvalidRecord('Assign operational User accounts to a barangay.');
+            if ($row[2] === 'Staff') {
+                $check = $db->prepare('SELECT id FROM centers WHERE id=? AND barangay_id=?');
+                $check->execute([$row[3],$barangayId]);
+                if (!$check->fetchColumn()) throw new InvalidRecord('Select a center in the assigned barangay.');
             }
             if ($row[2] === 'Super Admin' && $row[3] !== 'Administrator') {
                 throw new InvalidRecord('The Super_Admin account must keep its Administrator subtype.');
@@ -400,17 +378,11 @@ function saveRecord(PDO $db, array $tables, array $request, array $actor): void 
     if ($editing && (!is_int($request['id']) || !is_int($request['revision'] ?? null))) {
         throw new InvalidRecord('Invalid record ID or revision.');
     }
-    if ($key === 'incidents' && $actor['role'] === 'User' &&
-        in_array($actor['subtype'],['Evacuee','Rescue Team'],true) && $editing) {
-        respond(403, ['error'=>'This subtype can submit incident reports but cannot edit them.']);
+    if ($actor['role'] === 'Resident') {
+        if ($editing) respond(403,['error'=>'Residents can only submit new reports.']);
+        $row[$key === 'missing' ? 4 : 2] = 'Reported';
     }
-    if ($key === 'missing' && $actor['role'] === 'User' &&
-        $actor['subtype'] === 'Evacuee' && $editing) {
-        respond(403, ['error'=>'Evacuee accounts can submit missing-person reports but cannot view or edit them.']);
-    }
-    if (!$editing && !canCreateRecord($actor,$key)) {
-        respond(403, ['error'=>'Your subtype can update assigned records but cannot create this record.']);
-    }
+    if ($key === 'users' && !$editing) throw new InvalidRecord('Use account creation.');
 
     $db->beginTransaction();
     $record = null;
@@ -441,8 +413,8 @@ function saveRecord(PDO $db, array $tables, array $request, array $actor): void 
         if (!hash_equals($accountUsername, $row[1])) {
             throw new InvalidRecord('The account username cannot be changed here.');
         }
-        if ($actor['role'] === 'Admin' && ($record['role'] !== 'User' || $row[2] !== 'User')) {
-            throw new InvalidRecord('Admins can only manage User accounts in their assigned barangay.');
+        if ($actor['role'] === 'Admin' && ($record['role'] !== 'Staff' || $row[2] !== 'Staff')) {
+            throw new InvalidRecord('Admins can only manage Staff accounts in their assigned barangay.');
         }
         if ($row[2] === 'Super Admin' && $accountUsername !== 'Super_Admin') {
             throw new InvalidRecord('Super_Admin is the only Super Admin account.');
@@ -457,43 +429,6 @@ function saveRecord(PDO $db, array $tables, array $request, array $actor): void 
         }
     }
 
-    if ($actor['role'] === 'User' && $editing) {
-        if ($actor['subtype'] === 'Evacuation Center Personnel' && $key === 'centers') {
-            $stmt = $db->prepare(
-                'SELECT c.center,b.name,c.capacity,c.occupants,c.latitude,c.longitude
-                 FROM centers c JOIN barangays b ON b.id=c.barangay_id WHERE c.id=?'
-            );
-            $stmt->execute([$request['id']]);
-            $current = $stmt->fetch(PDO::FETCH_NUM);
-            if (!$current || $row[0] !== $current[0] || strcasecmp($row[1],$current[1]) !== 0 ||
-                !sameCoordinate($row[4],$current[4]) || !sameCoordinate($row[5],$current[5])) {
-                throw new InvalidRecord('Center personnel may only update capacity and occupancy.');
-            }
-        } elseif ($actor['subtype'] === 'Driver' && $key === 'vehicles') {
-            $stmt = $db->prepare(
-                'SELECT v.vehicle,v.type,v.status,b.name FROM vehicles v
-                 LEFT JOIN barangays b ON b.id=v.barangay_id WHERE v.id=?'
-            );
-            $stmt->execute([$request['id']]);
-            $current = $stmt->fetch(PDO::FETCH_NUM);
-            if (!$current || $row[0] !== $current[0] || $row[1] !== $current[1] ||
-                $row[3] !== ($current[3] ?? '')) {
-                throw new InvalidRecord('Drivers may only update vehicle status.');
-            }
-        } elseif (in_array($actor['subtype'],['Driver','Rescue Team'],true) && $key === 'transfers') {
-            $stmt = $db->prepare(
-                'SELECT p.full_name,f.center,d.center FROM transfers t
-                 JOIN people p ON p.id=t.person_id
-                 JOIN centers f ON f.id=t.from_center_id
-                 JOIN centers d ON d.id=t.to_center_id WHERE t.id=?'
-            );
-            $stmt->execute([$request['id']]);
-            $current = $stmt->fetch(PDO::FETCH_NUM);
-            if (!$current || $row[0] !== $current[0] || $row[1] !== $current[1] || $row[2] !== $current[2]) {
-                throw new InvalidRecord('Responders may only update transfer status.');
-            }
-        }
-    }
 
     $before = null;
     if ($editing) {
@@ -573,24 +508,19 @@ function fetchRecords(PDO $db, array $actor): array {
     $areaId = actorBarangayId($actor);
     foreach ($queries as $key=>[$sql,$areaColumn]) {
         if (in_array($key, $readableModules, true)) {
-            if ($actor['role'] === 'User' && $actor['subtype'] === 'Evacuee' && $key === 'missing') {
+            if ($actor['role'] === 'Resident' && $key !== 'centers') {
                 $records[$key] = [];
                 continue;
             }
-            if ($actor['role'] !== 'Super Admin' &&
-                !($actor['role'] === 'User' && !$areaId && $key === 'centers')) {
-                if (!$areaId) {
-                    $sql .= ' WHERE 1=0';
-                } elseif ($key === 'transfers') {
-                    $sql .= ' WHERE f.barangay_id=? AND d.barangay_id=?';
-                } else {
-                    $sql .= " WHERE $areaColumn=?";
-                }
+            $values = [];
+            if ($actor['role'] === 'Staff') {
+                $sql .= ' WHERE c.barangay_id=? AND c.id=?';
+                $values = [$areaId,(int)$actor['subtype']];
+            } elseif ($actor['role'] === 'Admin') {
+                $sql .= $key === 'transfers' ? ' WHERE f.barangay_id=? AND d.barangay_id=?' : " WHERE $areaColumn=?";
+                $values = $key === 'transfers' ? [$areaId,$areaId] : [$areaId];
             }
-            $sql .= ' ORDER BY 1';
-            $stmt = $db->prepare($sql);
-            $values = $actor['role'] !== 'Super Admin' && $areaId
-                ? ($key === 'transfers' ? [$areaId,$areaId] : [$areaId]) : [];
+            $stmt = $db->prepare($sql . ' ORDER BY 1');
             $stmt->execute($values);
             $records[$key] = $stmt->fetchAll(PDO::FETCH_NUM);
         }
@@ -602,7 +532,7 @@ function fetchRecords(PDO $db, array $actor): array {
                     LEFT JOIN barangays b ON b.id=u.barangay_id';
             if ($actor['role'] !== 'Super Admin') {
                 if (!$areaId) return [];
-                $sql .= " WHERE u.barangay_id=? AND u.role='User'";
+                $sql .= " WHERE u.barangay_id=? AND u.role='Staff'";
                 $stmt = $db->prepare($sql . ' ORDER BY u.id');
                 $stmt->execute([$areaId]);
                 return $stmt->fetchAll(PDO::FETCH_NUM);
@@ -614,7 +544,7 @@ function fetchRecords(PDO $db, array $actor): array {
 }
 
 function dashboardCounts(PDO $db, array $actor): array {
-    if ($actor['role'] === 'User' && $actor['subtype'] === 'Public User') {
+    if (!in_array($actor['role'], ['Super Admin','Admin'],true)) {
         return [];
     }
     $areaId = actorBarangayId($actor);
@@ -678,7 +608,7 @@ try {
     if ($method === 'GET' && ($_GET['since'] ?? null) === $version) {
         respond(200,['unchanged'=>true]);
     }
-    $barangays = $sessionUser['role'] === 'Super Admin'
+    $barangays = in_array($sessionUser['role'], ['Super Admin','Resident'],true)
         ? $db->query('SELECT name FROM barangays ORDER BY name')->fetchAll(PDO::FETCH_COLUMN)
         : ($sessionUser['barangay'] ? [$sessionUser['barangay']] : []);
     $activity = $sessionUser['role'] === 'Super Admin' ? recentActivity($db) : [];
