@@ -63,10 +63,10 @@
 
 /* Shared municipal service layout */
 @media screen {
-  body.authenticated, body #landing {background:#f4f6f8;color:#172c40;font-family:"Segoe UI",Arial,sans-serif}
-  #landing .portal-bar,#sidebar,#sidebar .rail-map {background:#153552;color:white;box-shadow:none}
+  body.authenticated, body #landing {background:#ededf2;color:#090b19;font-family:"Segoe UI",Arial,sans-serif}
+  #landing .portal-bar,#sidebar,#sidebar .rail-map {background:#14151b;color:white;box-shadow:none}
   #landing .portal-bar .portal-wrap {min-height:80px}
-  #landing .portal-hero {background:white;flex:none;padding:clamp(36px,8vh,84px) 0;border-bottom:1px solid #ccd6df}
+  #landing .portal-hero {background:white;flex:none;padding:clamp(36px,8vh,84px) 0;border-bottom:1px solid #cfd0d8}
   #landing .portal-hero::before,#landing .portal-hero::after,.portal-location::after,
   #page .hero::before,#page .hero::after,#page .tag::after {display:none}
   #landing .portal-copy {max-width:730px;margin:auto;text-align:center}
@@ -75,18 +75,18 @@
   #landing .portal-copy p {margin:0 auto 26px;max-width:55ch;font-size:17px;line-height:1.5}
   #landing .portal-features {margin:26px auto}
   #landing .portal-features>div,#page .role-cards>a:nth-child(n),#page .panel,dialog {
-    border:1px solid #ccd6df;background:white;box-shadow:none;border-radius:6px
+    border:1px solid #cfd0d8;background:white;box-shadow:none;border-radius:6px
   }
   #landing button,body button,body input,body select {border-radius:5px;box-shadow:none}
-  #landing .portal-primary,body button.red,#sidebar nav button.active {background:#135e99;color:white}
-  #landing .portal-primary:hover,body button.red:hover,#sidebar nav button:hover {background:#0a487a;color:white}
-  #landing .portal-location,#landing .portal-features svg,#page .tag {color:#24577d}
-  #page .hero h1 {font-size:clamp(24px,2.4vw,32px);letter-spacing:normal;color:#153552}
-  #page .metric-icon {background:#e8f1fa;color:#174975;box-shadow:none;border-radius:5px}
-  #page .role-cards>a:nth-child(n):hover {border-color:#135e99;background:#f4f9ff}
-  #page th {background:#edf2f7;color:#153552;font-size:14px}
-  #page tbody tr:hover {background:#f1f7fc}
-  #page .emergency h3 {background:#ad2331}
+  #landing .portal-primary,body button.red,#sidebar nav button.active {background:#b30009;color:white}
+  #landing .portal-primary:hover,body button.red:hover,#sidebar nav button:hover {background:#920006;color:white}
+  #landing .portal-location,#landing .portal-features svg,#page .tag {color:#b5000c}
+  #page .hero h1 {font-size:clamp(24px,2.4vw,32px);letter-spacing:normal;color:#14151b}
+  #page .metric-icon {background:#ffe3e7;color:#b5000c;box-shadow:none;border-radius:5px}
+  #page .role-cards>a:nth-child(n):hover {border-color:#b30009;background:#fff3f3}
+  #page th {background:#f6f6fa;color:#14151b;font-size:14px}
+  #page tbody tr:hover {background:#fff3f3}
+  #page .emergency h3 {background:#920006}
   body :focus-visible {outline:3px solid #d38c00;outline-offset:3px}
   body label[hidden] {display:none}
 }
